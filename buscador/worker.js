@@ -1,4 +1,4 @@
-// Ex Libris: buscador de librerías en español (versión 3).
+// Ex Libris: buscador de librerías en español (versión 3.1). El parámetro v que manda la app separa la caché entre versiones.
 // Recibe /buscar?q=texto y devuelve una lista en JSON con título, autor, páginas,
 // ISBN, editorial y portada, leída de Agapea y Todos tus libros.
 // /diag?q=texto revisa qué responde cada librería.
@@ -106,7 +106,7 @@ export default {
     if (u.pathname === '/buscar') {
       const q = (u.searchParams.get('q') || '').trim().slice(0, 120);
       if (!q) return json({ q, fuentes: {}, libros: [] }, false);
-      const cache = caches.default, key = new Request('https://exlibris.cache/buscar?q=' + encodeURIComponent(q.toLowerCase()));
+      const cache = caches.default, key = new Request('https://exlibris.cache/' + (u.searchParams.get('v') || '0').replace(/\W/g, '') + '/buscar?q=' + encodeURIComponent(q.toLowerCase()));
       const hit = await cache.match(key);
       if (hit) return new Response(hit.body, { headers: { ...CORS, 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'public, max-age=3600' } });
       const e = encodeURIComponent(q);
