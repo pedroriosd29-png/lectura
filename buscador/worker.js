@@ -1,4 +1,4 @@
-// Ex Libris: buscador de librerías en español (versión 3.1). El parámetro v que manda la app separa la caché entre versiones.
+// Ex Libris: buscador de librerías en español (versión 3.2). Guarda cada búsqueda 5 minutos. El parámetro v que manda la app separa la caché entre versiones.
 // Recibe /buscar?q=texto y devuelve una lista en JSON con título, autor, páginas,
 // ISBN, editorial y portada, leída de Agapea y Todos tus libros.
 // /diag?q=texto revisa qué responde cada librería.
@@ -76,7 +76,7 @@ async function get(url) {
   if (!r.ok) throw new Error('HTTP ' + r.status);
   return t;
 }
-const json = (d, cache) => new Response(JSON.stringify(d), { headers: { ...CORS, 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': cache ? 'public, max-age=3600' : 'no-store' } });
+const json = (d, cache) => new Response(JSON.stringify(d), { headers: { ...CORS, 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': cache ? 'public, max-age=300' : 'no-store' } });
 const AG = e => 'https://www.agapea.com/buscar/buscador.php?texto=' + e;
 const TTL = e => 'https://www.todostuslibros.com/busquedas?keyword=' + e;
 
@@ -108,12 +108,12 @@ export default {
       if (!q) return json({ q, fuentes: {}, libros: [] }, false);
       const cache = caches.default, key = new Request('https://exlibris.cache/' + (u.searchParams.get('v') || '0').replace(/\W/g, '') + '/buscar?q=' + encodeURIComponent(q.toLowerCase()));
       const hit = await cache.match(key);
-      if (hit) return new Response(hit.body, { headers: { ...CORS, 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'public, max-age=3600' } });
+      if (hit) return new Response(hit.body, { headers: { ...CORS, 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'public, max-age=300' } });
       const e = encodeURIComponent(q);
-      // Agapea cambia el orden en cada búsqueda, así que se piden dos páginas para no perder ediciones.
+      // Agapea cambia el orden en cada búsqueda, así que se piden tres páginas para no perder ediciones.
       // Con un ISBN las dos librerías saltan a la ficha y basta con la primera página.
       const isbn = /^(97[89])?\d{9}[\dXx]$/.test(q.replace(/[-\s]/g, ''));
-      const pags = isbn ? [1] : [1, 2];
+      const pags = isbn ? [1] : [1, 2, 3];
       const r = await Promise.allSettled([
         ...pags.map(p => get(AG(e) + (p > 1 ? '&p=' + p : '')).then(agapea)),
         ...pags.map(p => get(TTL(e) + (p > 1 ? '&page=' + p : '')).then(ttl))
@@ -121,7 +121,7 @@ export default {
       const unicos = L => { const vistos = new Set(); return L.filter(x => { const k = x.isbn || x.title + '|' + x.author; if (vistos.has(k)) return false; vistos.add(k); return true; }); };
       const la = unicos(r.slice(0, pags.length).flatMap(x => x.value || []));
       const lb = unicos(r.slice(pags.length).flatMap(x => x.value || []));
-      const list = [...la.slice(0, 40), ...lb.slice(0, 24)];
+      const list = [...la.slice(0, 60), ...lb.slice(0, 36)];
       const res = json({ q, fuentes: { agapea: la.length, todostuslibros: lb.length }, libros: list }, list.length > 0);
       // Solo se guarda en caché una búsqueda con resultados, para no repetir una respuesta vacía.
       if (list.length) ctx.waitUntil(cache.put(key, res.clone()));
