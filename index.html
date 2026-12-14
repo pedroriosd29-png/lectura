@@ -100,6 +100,8 @@ nav.tabs a.on{color:var(--brand2)}
 <div id="sheet" aria-modal="true" role="dialog"></div>
 <div id="dlg" hidden></div>
 <div id="toast" role="status"></div>
+<button id="upd" hidden>Hay una versión nueva de la app. Toca aquí para actualizar.</button>
+<style>#upd{position:fixed;left:50%;transform:translateX(-50%);top:calc(var(--st) + 10px);z-index:31;background:var(--acc);color:#fff;font-weight:600;font-size:14px;padding:12px 18px;border-radius:14px;box-shadow:0 8px 24px #0005;max-width:92vw}#upd[hidden]{display:none}</style>
 
 <style>
 .today{background:var(--card);border-radius:22px;padding:16px;margin:-22px 0 0;display:grid;grid-template-columns:auto 1fr;gap:16px;align-items:center;box-shadow:var(--sh)}
@@ -338,6 +340,7 @@ nav.tabs a.on{color:var(--brand2)}
 
 <script>
 {
+const APP_VER='2026.12.13 (3)';
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pad=n=>String(n).padStart(2,'0');
@@ -567,7 +570,7 @@ function vAjustes(){
  <div class="acts" style="margin-top:0"><button class="btn" id="exp">Exportar respaldo</button><button class="btn alt" id="imp">Importar respaldo</button></div>
  <input type="file" id="impf" accept=".json,application/json" hidden></div>
  <div class="card"><h3>Instalar en el iPhone o iPad</h3><p style="margin:0;font-size:14px">Abre esta página en Safari, toca Compartir y elige "Agregar a inicio". Después ábrela siempre desde el ícono: funciona sin internet. Lo que anotes en Safari y lo que anotes en la app instalada se guardan por separado, así que usa siempre el ícono.</p></div>
- <div class="card"><h3>Datos</h3><div class="row"><span>Libros</span><span>${S.books.length}</span></div><div class="row"><span>Estantes</span><span>${S.shelves.length}</span></div><div class="row"><span>Sesiones de lectura</span><span>${S.sessions.length}</span></div><div class="row"><span>Citas y notas</span><span>${S.notes.length}</span></div><div class="row"><span>Almacenamiento protegido</span><span id="pers">revisando</span></div>
+ <div class="card"><h3>Datos</h3><div class="row"><span>Libros</span><span>${S.books.length}</span></div><div class="row"><span>Estantes</span><span>${S.shelves.length}</span></div><div class="row"><span>Sesiones de lectura</span><span>${S.sessions.length}</span></div><div class="row"><span>Citas y notas</span><span>${S.notes.length}</span></div><div class="row"><span>Almacenamiento protegido</span><span id="pers">revisando</span></div><div class="row"><span>Versión de la app</span><span>${APP_VER}</span></div>
  <div style="margin-top:14px"><button class="btn warn" id="wipe">Borrar todos los datos</button></div></div>`;
  Promise.resolve(navigator.storage?.persisted?.()).then(p=>{const e=$('#pers');if(e)e.textContent=p?'sí':'no (exporta respaldos)'}).catch(()=>{const e=$('#pers');if(e)e.textContent='no disponible'});
 }
@@ -987,7 +990,14 @@ $('#pill').onclick=()=>{const t=getT();if(t)timer(t.bookId)};
  render();
  for(const b of S.books)if(b.cover&&!b.coverColor){colorOf(b.cover).then(c=>{if(c){b.coverColor=c;put('books',b)}})}
  try{navigator.storage?.persist?.()}catch{}
- try{if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{})}catch{}
+ try{if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost')){
+  const had=!!navigator.serviceWorker.controller;
+  navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(reg=>{
+   // al volver a la app (iPhone la deja abierta en segundo plano) revisa si hay versión nueva
+   document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')reg.update().catch(()=>{})});
+   setInterval(()=>reg.update().catch(()=>{}),30*60*1000)}).catch(()=>{});
+  navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had)$('#upd').hidden=false})}}catch{}
+ $('#upd').onclick=()=>location.reload();
  if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>{if(vista==='estantes')render()});
 })();
 }
