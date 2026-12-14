@@ -1,4 +1,4 @@
-// Ex Libris: buscador de librerías en español.
+// Ex Libris: buscador de librerías en español (versión 3).
 // Recibe /buscar?q=texto y devuelve una lista en JSON con título, autor, páginas,
 // ISBN, editorial y portada, leída de Agapea y Todos tus libros.
 // /diag?q=texto revisa qué responde cada librería.
@@ -47,6 +47,29 @@ export function parseTTL(html) {
   return out;
 }
 
+// Cuando se busca un ISBN, las dos librerías saltan directo a la ficha del libro.
+const fila = (h, re) => { const o = {}; for (const m of h.matchAll(re)) o[txt(m[1]).replace(/:$/, '').toLowerCase()] = txt(m[2]); return o; };
+const ogImg = h => (h.match(/og:image" content="([^"]+)"/) || [])[1] || '';
+export function parseAgapeaFicha(html) {
+  const title = txt((html.match(/<h1>([\s\S]*?)<\/h1>/) || [])[1]);
+  if (!title) return [];
+  const author = txt((html.match(/<h2 class="visible-phone">([\s\S]*?)<\/h2>/) || [])[1]);
+  const d = fila((html.match(/class="detalles-libro">([\s\S]*?)<\/table>/) || [])[1] || '', /<th>([\s\S]*?)<\/th><td>([\s\S]*?)(?=<\/td>|<tr>)/g);
+  return [{ title, author, pages: +(d['páginas'] || '').replace(/\D/g, '') || '', isbn: isbn13(d.isbn), pub: d.editorial || '', img: ogImg(html), bind: d['encuadernación'] || '', src: 'Agapea' }];
+}
+export function parseTTLFicha(html) {
+  const title = txt((html.match(/<h1 class="title">([\s\S]*?)<\/h1>/) || [])[1]);
+  if (!title) return [];
+  const tras = html.slice(html.indexOf('<h1 class="title">'));
+  const author = txt((tras.match(/<h2 class="author">\s*<a\s[^>]*>([\s\S]*?)<\/a>/) || [])[1]);
+  const dl = [...html.matchAll(/<dl class="datos-tecnicos">([\s\S]*?)<\/dl>/g)].map(m => m[1]).join('');
+  const d = fila(dl, /<dt>([\s\S]*?)<\/dt>\s*<dd>([\s\S]*?)<\/dd>/g);
+  const desc = txt((html.match(/class="synopsis-short">([\s\S]*?)<\/div>/) || [])[1]).slice(0, 2000);
+  return [{ title, author, pages: +(d['nº páginas'] || '').replace(/\D/g, '') || '', isbn: isbn13(d.isbn || d.ean), pub: d.editorial || '', img: ogImg(html), bind: d['encuadernación'] || '', desc, src: 'Todos tus libros' }];
+}
+const agapea = h => /class="detalles-libro"/.test(h) ? parseAgapeaFicha(h) : parseAgapea(h);
+const ttl = h => /class="datos-tecnicos"/.test(h) ? parseTTLFicha(h) : parseTTL(h);
+
 async function get(url) {
   const r = await fetch(url, { headers: UA, redirect: 'follow' });
   const t = await r.text();
@@ -87,7 +110,7 @@ export default {
       const hit = await cache.match(key);
       if (hit) return new Response(hit.body, { headers: { ...CORS, 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'public, max-age=3600' } });
       const e = encodeURIComponent(q);
-      const [a, b] = await Promise.allSettled([get(AG(e)).then(parseAgapea), get(TTL(e)).then(parseTTL)]);
+      const [a, b] = await Promise.allSettled([get(AG(e)).then(agapea), get(TTL(e)).then(ttl)]);
       const la = a.value || [], lb = b.value || [];
       const list = [...la.slice(0, 15), ...lb.slice(0, 15)];
       const res = json({ q, fuentes: { agapea: la.length, todostuslibros: lb.length }, libros: list }, list.length > 0);
