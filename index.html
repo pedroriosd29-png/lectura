@@ -546,7 +546,7 @@ body.dragmode{-webkit-user-select:none;user-select:none;cursor:grabbing}
 
 <script>
 {
-const APP_VER='2026.12.14 (2)';
+const APP_VER='2026.12.14 (3)';
 const RND="ui-rounded,'SF Pro Rounded',-apple-system,sans-serif";
 const THEMES={
  auto:{n:'Automático',d:'Claro de día, oscuro de noche'},
@@ -947,9 +947,9 @@ function vAjustes(){
  <label for="gk">Clave de Google Books</label><input id="gk" value="${esc(S.settings.gkey||'')}" placeholder="Pega aquí tu clave" autocomplete="off" autocapitalize="off" spellcheck="false">
  <div class="acts"><button class="btn" id="saveKey">Guardar clave</button><button class="btn alt" id="testKey">Probar</button></div><p id="keyres" style="margin:10px 0 0;font-size:14px"></p></div>
  <div class="card f"><h3>Buscador de librerías</h3><p style="margin:0;color:var(--mute);font-size:14px">Con tu buscador propio en Cloudflare (gratis), la app también busca en Agapea y en Todos tus libros, donde aparecen las ediciones en español con editorial, ISBN y páginas.</p>
- <ol class="pasos"><li>Toca "Copiar código del buscador".</li><li>En dash.cloudflare.com entra a Workers &amp; Pages, toca Create y luego Create Worker. Ponle de nombre exlibris-buscador y toca Deploy.</li><li>Toca Edit code, borra lo que trae, pega el código y toca Deploy.</li><li>Copia la dirección que termina en workers.dev y pégala aquí abajo.</li></ol>
+ <ol class="pasos"><li>Toca "Copiar código del buscador".</li><li>En dash.cloudflare.com abre el menú, entra a Cómputo y luego a Workers y Pages. Toca Crear aplicación, elige Empiece con ¡Hola mundo!, ponle de nombre exlibris-buscador y toca Implementar.</li><li>Toca Editar código, borra lo que trae, pega el código y vuelve a tocar Implementar.</li><li>Mantén apretado Visitar, elige Copiar enlace y pega esa dirección aquí abajo. Termina en workers.dev.</li></ol>
  <div class="acts" style="grid-template-columns:1fr"><button class="btn alt" id="copyWk">Copiar código del buscador</button></div>
- <label for="px">Dirección de tu buscador</label><input id="px" value="${esc(S.settings.proxy||'')}" placeholder="https://exlibris-buscador.tunombre.workers.dev" autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="url">
+ <label for="px">Dirección de tu buscador</label><input id="px" value="${esc(S.settings.proxy||'')}" placeholder="Pega aquí la dirección .workers.dev" autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="url">
  <div class="acts"><button class="btn" id="savePx">Guardar</button><button class="btn alt" id="testPx">Probar</button></div><p id="pxres" style="margin:10px 0 0;font-size:14px"></p></div>
  <div class="card"><h3>Madera para estantes nuevos</h3><div class="tg">${MATS.map(k=>`<button data-a="shstyle" data-k="${k}" class="${sty===k?'on':''}">${MATN[k]}</button>`).join('')}</div><p style="margin:10px 0 0;font-size:13px;color:var(--mute)">Cada estante se personaliza aparte desde su botón ··· > Personalizar.</p></div>
  <div class="card"><h3>Respaldo</h3><p style="margin:0 0 12px;color:var(--mute);font-size:14px">Tus datos se guardan solo en este equipo. Exporta un respaldo de vez en cuando y guárdalo en iCloud Drive. Con el mismo archivo pasas tu biblioteca del iPhone al iPad.</p>
@@ -1135,6 +1135,8 @@ async function rotateSpine(f){const sp=f.tmp().spine;if(sp.kind!=='img')return;c
 /* búsqueda en línea: Apple Books, Google Books y Open Library */
 const gq=(q,img)=>`https://www.google.com/search?${img?'tbm=isch&':''}q=${encodeURIComponent(q)}`;
 const norm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9]+/g,' ').trim();
+async function pxDiag(v){try{const r=await fetch(v+'/',{cache:'no-store'});const t=await r.text();if(/Ex Libris/.test(t))return 'El buscador está instalado, pero las librerías no respondieron a tiempo. Prueba de nuevo en un rato.'}catch{}
+try{await fetch(v+'/',{mode:'no-cors',cache:'no-store'});return 'La dirección existe, pero todavía tiene el código de ejemplo. En Cloudflare toca Editar código, pega el código del buscador y toca Implementar.'}catch{return 'No encontré esa dirección. Revisa que esté completa y termine en .workers.dev.'}}
 async function jget(u,ms=9000){const c=new AbortController();const t=setTimeout(()=>c.abort(),ms);try{const r=await fetch(u,{signal:c.signal});if(!r.ok)throw new Error(r.status);return await r.json()}finally{clearTimeout(t)}}
 const SLANG={es:'Español',en:'Inglés',todos:'Todos'};const slang=()=>SLANG[S.settings.slang]?S.settings.slang:'es';
 const stripH=t=>String(t||'').replace(/<br\s*\/?>/gi,'\n').replace(/<[^>]+>/g,'').replace(/&nbsp;/g,' ').replace(/&amp;/g,'&').replace(/&quot;/g,'"').replace(/&#39;/g,"'").trim();
@@ -1579,7 +1581,7 @@ document.addEventListener('click',async e=>{const t=e.target.id;
  if(t==='saveGoals'){S.settings.yearGoal=Math.max(0,+$('#yg').value||0);S.settings.dailyMin=Math.max(1,+$('#dm').value||20);await put('meta',S.settings);toast('Metas guardadas')}
  if(t==='copyWk'){try{const tx=await (await fetch('buscador/worker.js',{cache:'no-cache'})).text();await navigator.clipboard.writeText(tx);toast('Código copiado. Ahora pégalo en Cloudflare.')}catch{toast('No pude copiar. Abre buscador/worker.js desde el enlace de la app y cópialo a mano.')}}
  if(t==='savePx'||t==='testPx'){let v=$('#px').value.trim().replace(/\/+$/,'');if(v&&!/^https:\/\//.test(v))v='https://'+v;S.settings.proxy=v;await put('meta',S.settings);$('#px').value=v;if(t==='savePx'){toast(v?'Buscador guardado':'Buscador quitado');return}
-  const o=$('#pxres');o.style.color='var(--mute)';o.textContent='Probando…';try{const j=await jget(v+'/buscar?q='+encodeURIComponent('el nombre del viento'),15000);const n=(j.libros||[]).length;o.style.color=n?'#2f8f5b':'#c8402a';o.textContent=n?`Funciona. Encontró ${n} resultados en ${[j.fuentes?.agapea?'Agapea':'',j.fuentes?.todostuslibros?'Todos tus libros':''].filter(Boolean).join(' y ')||'las librerías'}.`:'El buscador respondió, pero sin resultados. Revisa que pegaste el código completo.'}catch{o.style.color='#c8402a';o.textContent='No respondió. Revisa la dirección y que hayas tocado Deploy en Cloudflare.'}}
+  const o=$('#pxres');if(!v){o.style.color='#c8402a';o.textContent='Primero pega la dirección de tu buscador. La copias en Cloudflare manteniendo apretado Visitar.';return}o.style.color='var(--mute)';o.textContent='Probando…';try{const j=await jget(v+'/buscar?q='+encodeURIComponent('el nombre del viento'),15000);const n=(j.libros||[]).length;o.style.color=n?'#2f8f5b':'#c8402a';o.textContent=n?`Funciona. Encontró ${n} resultados en ${[j.fuentes?.agapea?'Agapea':'',j.fuentes?.todostuslibros?'Todos tus libros':''].filter(Boolean).join(' y ')||'las librerías'}.`:'El buscador respondió, pero sin resultados. Revisa que pegaste el código completo.'}catch{o.style.color='#c8402a';o.textContent=await pxDiag(v)}}
  if(t==='saveKey'){S.settings.gkey=$('#gk').value.trim();await put('meta',S.settings);toast(S.settings.gkey?'Clave guardada':'Clave borrada')}
  if(t==='testKey'){S.settings.gkey=$('#gk').value.trim();await put('meta',S.settings);const o=$('#keyres');o.style.color='var(--mute)';o.textContent='Probando…';const r=await srcGoogle('cien años de soledad','');if(r.length){o.style.color='#2f8f5b';o.textContent=`Funciona. Google Books respondió con ${r.length} ${r.length===1?'resultado':'resultados'}.`}else{o.style.color='#c8402a';o.textContent=gErr||'Google Books no devolvió resultados.'}}
  if(t==='exp')exportar();
