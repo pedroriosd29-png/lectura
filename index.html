@@ -274,7 +274,7 @@ function lum(c){const n=parseInt(String(c).slice(1),16);if(isNaN(n))return 0;con
 const txtOn=c=>lum(c)>.62?'#1c1c28':'#ffffff';
 const hex=(r,g,b)=>'#'+[r,g,b].map(x=>Math.max(0,Math.min(255,Math.round(x))).toString(16).padStart(2,'0')).join('');
 
-let S={books:[],sessions:[],notes:[],shelves:[],settings:{id:'settings',yearGoal:24,dailyMin:20,shelfStyle:'nogal'}};
+let S={books:[],sessions:[],notes:[],shelves:[],settings:{id:'settings',yearGoal:24,dailyMin:20,shelfStyle:'nogal',gkey:''}};
 let db=null;
 
 function idbOpen(){return new Promise((res,rej)=>{const r=indexedDB.open('mislecturas',2);r.onupgradeneeded=()=>{const d=r.result;for(const n of['books','sessions','notes','meta','shelves'])if(!d.objectStoreNames.contains(n))d.createObjectStore(n,{keyPath:'id'})};r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);r.onblocked=()=>toast('Cierra otras ventanas de la app para actualizarla')})}
@@ -432,6 +432,9 @@ function vAjustes(){
  <label for="yg">Libros por año</label><input id="yg" type="number" inputmode="numeric" min="0" value="${esc(S.settings.yearGoal)}">
  <label for="dm">Minutos de lectura por día</label><input id="dm" type="number" inputmode="numeric" min="1" value="${esc(S.settings.dailyMin)}">
  <div style="margin-top:14px"><button class="btn" id="saveGoals">Guardar metas</button></div></div>
+ <div class="card f"><h3>Búsqueda de libros</h3><p style="margin:0;color:var(--mute);font-size:14px">La app busca en Apple Books, Open Library y Google Books. Google necesita una clave propia y gratis para funcionar. La clave queda guardada solo en este equipo.</p>
+ <label for="gk">Clave de Google Books</label><input id="gk" value="${esc(S.settings.gkey||'')}" placeholder="Pega aquí tu clave" autocomplete="off" autocapitalize="off" spellcheck="false">
+ <div class="acts"><button class="btn" id="saveKey">Guardar clave</button><button class="btn alt" id="testKey">Probar</button></div><p id="keyres" style="margin:10px 0 0;font-size:14px"></p></div>
  <div class="card"><h3>Estilo de la estantería</h3><div class="tg">${[['nogal','Nogal'],['roble','Roble claro'],['blanco','Blanca'],['negro','Negra']].map(([k,n])=>`<button data-a="shstyle" data-k="${k}" class="${sty===k?'on':''}">${n}</button>`).join('')}</div></div>
  <div class="card"><h3>Respaldo</h3><p style="margin:0 0 12px;color:var(--mute);font-size:14px">Tus datos se guardan solo en este equipo. Exporta un respaldo de vez en cuando y guárdalo en iCloud Drive. Con el mismo archivo pasas tu biblioteca del iPhone al iPad.</p>
  <div class="acts" style="margin-top:0"><button class="btn" id="exp">Exportar respaldo</button><button class="btn alt" id="imp">Importar respaldo</button></div>
@@ -562,8 +565,9 @@ async function rotateSpine(f){const sp=f.tmp().spine;if(sp.kind!=='img')return;c
 /* búsqueda en línea: Apple Books, Google Books y Open Library */
 const norm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,' ').trim();
 async function jget(u,ms=9000){const c=new AbortController();const t=setTimeout(()=>c.abort(),ms);try{const r=await fetch(u,{signal:c.signal});if(!r.ok)throw new Error(r.status);return await r.json()}finally{clearTimeout(t)}}
-async function srcApple(q,isbn){const out=[];for(const cc of['cl','es','mx','us']){try{const j=await jget(isbn?`https://itunes.apple.com/lookup?isbn=${isbn}&country=${cc}`:`https://itunes.apple.com/search?media=ebook&limit=15&country=${cc}&term=${encodeURIComponent(q)}`);for(const r of j.results||[])if(r.trackName)out.push({title:r.trackName,author:r.artistName||'',pages:'',isbn:isbn||'',img:(r.artworkUrl100||'').replace(/\/\d+x\d+bb\./,'/600x900bb.'),src:'Apple Books'});if(out.length)break}catch{}}return out}
-async function srcGoogle(q,isbn){try{const j=await jget('https://www.googleapis.com/books/v1/volumes?maxResults=15&q='+encodeURIComponent(isbn?'isbn:'+isbn:q));return(j.items||[]).map(it=>{const v=it.volumeInfo||{};const id=(v.industryIdentifiers||[]).find(x=>x.type==='ISBN_13')||(v.industryIdentifiers||[])[0];const im=v.imageLinks||{};return{title:(v.title||'')+(v.subtitle?': '+v.subtitle:''),author:(v.authors||[]).join(', '),pages:v.pageCount||'',isbn:id?.identifier||isbn||'',img:(im.thumbnail||im.smallThumbnail||'').replace('http:','https:').replace('&edge=curl',''),src:'Google Books'}})}catch{return[]}}
+async function srcApple(q,isbn){const L=await Promise.all(['cl','es','mx','us'].map(async cc=>{try{const j=await jget(isbn?`https://itunes.apple.com/lookup?isbn=${isbn}&country=${cc}`:`https://itunes.apple.com/search?media=ebook&limit=12&country=${cc}&term=${encodeURIComponent(q)}`);return(j.results||[]).filter(r=>r.trackName).map(r=>({title:r.trackName,author:r.artistName||'',pages:'',isbn:isbn||'',img:(r.artworkUrl100||'').replace(/\/\d+x\d+bb\./,'/600x900bb.'),src:'Apple Books'}))}catch{return[]}}));return L.flat()}
+let gErr='';
+async function srcGoogle(q,isbn){const k=(S.settings.gkey||'').trim();try{const r=await fetch('https://www.googleapis.com/books/v1/volumes?maxResults=20&printType=books&q='+encodeURIComponent(isbn?'isbn:'+isbn:q)+(k?'&key='+encodeURIComponent(k):''));const j=await r.json().catch(()=>({}));if(!r.ok){gErr=r.status===429?(k?'Google Books llegó al límite diario de tu clave.':'Google Books no responde sin clave. Agrega tu clave en Ajustes.'):(r.status===400||r.status===403)?'La clave de Google Books no es válida o no tiene Books API habilitada.':'Google Books no respondió.';return[]}gErr='';return(j.items||[]).map(it=>{const v=it.volumeInfo||{};const id=(v.industryIdentifiers||[]).find(x=>x.type==='ISBN_13')||(v.industryIdentifiers||[])[0];const im=v.imageLinks||{};return{title:(v.title||'')+(v.subtitle?': '+v.subtitle:''),author:(v.authors||[]).join(', '),pages:v.pageCount||'',isbn:id?.identifier||isbn||'',img:(im.thumbnail||im.smallThumbnail||'').replace('http:','https:').replace('&edge=curl','').replace('zoom=1','zoom=2'),src:'Google Books'}})}catch{gErr='Google Books no respondió.';return[]}}
 async function srcOL(q,isbn,author){try{const j=await jget('https://openlibrary.org/search.json?limit=15&fields=title,author_name,number_of_pages_median,cover_i,isbn&'+(isbn?'isbn='+isbn:author?`title=${encodeURIComponent(q)}&author=${encodeURIComponent(author)}`:'q='+encodeURIComponent(q)));return(j.docs||[]).map(d=>({title:d.title,author:(d.author_name||[]).join(', '),pages:d.number_of_pages_median||'',isbn:isbn||(d.isbn||[]).find(x=>x.length===13)||'',img:d.cover_i?`https://covers.openlibrary.org/b/id/${d.cover_i}-L.jpg`:'',src:'Open Library'}))}catch{return[]}}
 function merge(lists,q){const seen=new Map(),out=[];const nq=norm(q);
  for(const L of lists)for(const r of L){if(!r.title)continue;const k=norm(r.title).slice(0,40)+'|'+norm(r.author).split(' ').slice(-1)[0];const o=seen.get(k);if(o){if(!o.pages&&r.pages)o.pages=r.pages;if(!o.isbn&&r.isbn)o.isbn=r.isbn;if(!o.img&&r.img){o.img=r.img;o.src=r.src}continue}const c={...r};seen.set(k,c);out.push(c)}
@@ -571,9 +575,14 @@ function merge(lists,q){const seen=new Map(),out=[];const nq=norm(q);
  return out.map((r,i)=>({r,s:score(r),i})).sort((a,b)=>b.s-a.s||a.i-b.i).map(x=>x.r)}
 async function buscar(q){q=q.trim();if(!q)return;buscar.q=q;const box=$('#sres');if(box)box.innerHTML='<p style="color:var(--mute)">Buscando en Apple Books, Google Books y Open Library…</p>';
  const isbn=q.replace(/[-\s]/g,'');const esIsbn=/^(\d{9}[\dXx]|\d{13})$/.test(isbn);
- const L=await Promise.all([srcApple(q,esIsbn?isbn:''),srcGoogle(q,esIsbn?isbn:''),srcOL(q,esIsbn?isbn:'')]);
- const out=merge(L,q).slice(0,20);buscar.res=out;
- buscar.html=out.length?out.map((o,i)=>`<button class="res" data-a="pickres" data-i="${i}">${o.img?`<img src="${esc(o.img)}" alt="" loading="lazy">`:'<span class="nb"></span>'}<span><b>${esc(o.title)}</b><small>${esc(o.author)}${o.pages?' · '+esc(o.pages)+' pág.':''}</small><span class="src">${esc(o.src)}</span></span></button>`).join(''):`<p style="color:var(--mute)">${navigator.onLine===false?'No hay conexión a internet.':'No encontré ese libro.'} Puedes completar los datos a mano.</p>`;
+ const run=x=>Promise.all([srcApple(x,esIsbn?isbn:''),srcGoogle(x,esIsbn?isbn:''),srcOL(x,esIsbn?isbn:'')]);
+ let L=await run(q);let out=merge(L,q);
+ const words=norm(q).split(' ').filter(w=>w.length>2);const good=r=>words.length&&words.every(w=>norm(r.title+' '+r.author).includes(w));
+ if(!esIsbn&&!out.some(good)){const vs=[...new Set([norm(q),words.slice(0,4).join(' ')])].filter(v=>v&&v!==q.toLowerCase());for(const v of vs){const L2=await run(v);out=merge([...L,...L2],q);L=[...L,...L2];if(out.some(good))break}}
+ out=out.slice(0,24);buscar.res=out;
+ const bl=`https://www.buscalibre.cl/libros/search?q=${encodeURIComponent(q).replace(/%20/g,'+')}`;
+ buscar.html=(out.length?out.map((o,i)=>`<button class="res" data-a="pickres" data-i="${i}">${o.img?`<img src="${esc(o.img)}" alt="" loading="lazy">`:'<span class="nb"></span>'}<span><b>${esc(o.title)}</b><small>${esc(o.author)}${o.pages?' · '+esc(o.pages)+' pág.':''}</small><span class="src">${esc(o.src)}</span></span></button>`).join(''):`<p style="color:var(--mute)">${navigator.onLine===false?'No hay conexión a internet.':'No encontré ese libro.'}</p>`)
+ +`<div class="card" style="margin-top:12px"><p style="margin:0 0 10px;font-size:14px;color:var(--mute)">${gErr?esc(gErr)+' ':''}¿No aparece tu libro?</p><div class="acts" style="margin-top:0"><button class="btn alt" data-a="manual">Agregar a mano</button><a class="btn alt" href="${esc(bl)}" target="_blank" rel="noopener" style="text-decoration:none">Ver en Buscalibre</a></div></div>`;
  const b2=$('#sres');if(b2)b2.innerHTML=buscar.html}
 async function coverSearch(t){const q=[t.title,t.author].filter(Boolean).join(' ').trim();if(!q)return[];const isbn=(t.isbn||'').replace(/[-\s]/g,'');
  const L=await Promise.all([srcApple(q,''),srcGoogle(q,''),srcOL(t.title||q,'',t.author||''),isbn?srcOL('',isbn):Promise.resolve([]),isbn?srcGoogle('',isbn):Promise.resolve([])]);
@@ -679,7 +688,7 @@ function entregar(file,titulo){
  if(navigator.standalone){toast('Este equipo no permite compartir archivos desde la app');return}
  bajar(file,file.name)}
 function bajar(blob,name){try{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},4000)}catch{toast('Este navegador no permitió guardar el archivo')}}
-function exportar(){const data=JSON.stringify({app:'mislecturas',v:2,fecha:new Date().toISOString(),books:S.books,sessions:S.sessions,notes:S.notes,shelves:S.shelves,settings:S.settings});
+function exportar(){const data=JSON.stringify({app:'mislecturas',v:2,fecha:new Date().toISOString(),books:S.books,sessions:S.sessions,notes:S.notes,shelves:S.shelves,settings:{...S.settings,gkey:undefined}});
  entregar(new File([data],`mis-lecturas-respaldo-${today()}.json`,{type:'application/json'}),'Respaldo Mis lecturas')}
 async function importar(file){let j;try{j=JSON.parse(await file.text());if(j.app!=='mislecturas'||!Array.isArray(j.books))throw 0}catch{toast('Ese archivo no es un respaldo de Mis lecturas');return}
  const r=await dlg('Importar respaldo',`<p style="margin:0">El archivo trae ${j.books.length} libros, ${(j.shelves||[]).length} estantes, ${(j.sessions||[]).length} sesiones y ${(j.notes||[]).length} citas o notas.</p><p>"Combinar" suma lo que falta y actualiza lo repetido. "Reemplazar" borra lo que hay en este equipo.</p>`,[{t:'Cancelar',cls:'alt',v:0},{t:'Reemplazar',cls:'warn',v:2},{t:'Combinar',v:1}]);
@@ -714,6 +723,7 @@ document.addEventListener('click',async e=>{
  else if(a==='delBook'){const b=book(id);if(await confirmar('Eliminar libro',`Se borrará "${b.title}" con sus sesiones, citas y notas.`)){S.books=S.books.filter(x=>x.id!==id);for(const s of S.sessions.filter(s=>s.bookId===id))await del('sessions',s.id);for(const n of S.notes.filter(n=>n.bookId===id))await del('notes',n.id);S.sessions=S.sessions.filter(s=>s.bookId!==id);S.notes=S.notes.filter(n=>n.bookId!==id);for(const s of S.shelves)if(s.bookIds.includes(id)){s.bookIds=s.bookIds.filter(x=>x!==id);await put('shelves',s)}await del('books',id);const t=getT();if(t&&t.bookId===id)setT(null);closeAll();toast('Libro eliminado')}}
  else if(a==='search'){syncForm();buscar($('#sq').value)}
  else if(a==='scan')$('#scanf').click();
+ else if(a==='manual'){syncForm();const f=formFn();if(!f.tmp().title&&buscar.q&&!/^\d[\d-\s]{8,}$/.test(buscar.q))f.set({title:buscar.q.replace(/^./,c=>c.toUpperCase())});drawSheet();const t=$('#ft');if(t){t.scrollIntoView({block:'center'});t.focus()}}
  else if(a==='pickres'){const o=buscar.res[+el.dataset.i];const f=formFn();syncForm();f.set({title:o.title,author:o.author,pages:o.pages||'',isbn:o.isbn||f.tmp().isbn,cover:'',coverColor:''});drawSheet();
   const jobs=[];if(o.img)jobs.push(urlToCover(o.img).then(c=>setCover(f,c)));if(!o.pages)jobs.push(pagesFor(o).then(p=>{if(p&&!f.tmp().pages)f.set({pages:p})}));
   toast(o.img?'Cargando portada…':'Datos cargados');f.pending=Promise.all(jobs).then(()=>{f.pending=null;if(stack[stack.length-1]===f){syncForm();drawSheet();toast(f.tmp().pages?'Listo. Revisa los datos y toca Guardar.':'Listo. Escribe el número de páginas y toca Guardar.')}})}
@@ -756,6 +766,8 @@ document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='sq'){
 document.addEventListener('input',e=>{if(e.target.id==='qf'){qF=e.target.value;$('#grid').innerHTML=gridHTML()}});
 document.addEventListener('click',async e=>{const t=e.target.id;
  if(t==='saveGoals'){S.settings.yearGoal=Math.max(0,+$('#yg').value||0);S.settings.dailyMin=Math.max(1,+$('#dm').value||20);await put('meta',S.settings);toast('Metas guardadas')}
+ if(t==='saveKey'){S.settings.gkey=$('#gk').value.trim();await put('meta',S.settings);toast(S.settings.gkey?'Clave guardada':'Clave borrada')}
+ if(t==='testKey'){S.settings.gkey=$('#gk').value.trim();await put('meta',S.settings);const o=$('#keyres');o.style.color='var(--mute)';o.textContent='Probando…';const r=await srcGoogle('cien años de soledad','');if(r.length){o.style.color='#2f8f5b';o.textContent=`Funciona. Google Books respondió con ${r.length} ${r.length===1?'resultado':'resultados'}.`}else{o.style.color='#c8402a';o.textContent=gErr||'Google Books no devolvió resultados.'}}
  if(t==='exp')exportar();
  if(t==='imp')$('#impf').click();
  if(t==='wipe'&&await confirmar('Borrar todo','Se eliminarán todos los libros, estantes, sesiones y notas de este equipo. Exporta un respaldo antes si lo necesitas.','Borrar todo')){for(const s of['books','sessions','notes','shelves'])await clearS(s);S.books=[];S.sessions=[];S.notes=[];S.shelves=[];setT(null);render();toast('Datos borrados')}
