@@ -546,7 +546,7 @@ body.dragmode{-webkit-user-select:none;user-select:none;cursor:grabbing}
 
 <script>
 {
-const APP_VER='2026.12.14 (3)';
+const APP_VER='2026.12.14 (4)';
 const RND="ui-rounded,'SF Pro Rounded',-apple-system,sans-serif";
 const THEMES={
  auto:{n:'Automático',d:'Claro de día, oscuro de noche'},
@@ -1581,7 +1581,7 @@ document.addEventListener('click',async e=>{const t=e.target.id;
  if(t==='saveGoals'){S.settings.yearGoal=Math.max(0,+$('#yg').value||0);S.settings.dailyMin=Math.max(1,+$('#dm').value||20);await put('meta',S.settings);toast('Metas guardadas')}
  if(t==='copyWk'){try{const tx=await (await fetch('buscador/worker.js',{cache:'no-cache'})).text();await navigator.clipboard.writeText(tx);toast('Código copiado. Ahora pégalo en Cloudflare.')}catch{toast('No pude copiar. Abre buscador/worker.js desde el enlace de la app y cópialo a mano.')}}
  if(t==='savePx'||t==='testPx'){let v=$('#px').value.trim().replace(/\/+$/,'');if(v&&!/^https:\/\//.test(v))v='https://'+v;S.settings.proxy=v;await put('meta',S.settings);$('#px').value=v;if(t==='savePx'){toast(v?'Buscador guardado':'Buscador quitado');return}
-  const o=$('#pxres');if(!v){o.style.color='#c8402a';o.textContent='Primero pega la dirección de tu buscador. La copias en Cloudflare manteniendo apretado Visitar.';return}o.style.color='var(--mute)';o.textContent='Probando…';try{const j=await jget(v+'/buscar?q='+encodeURIComponent('el nombre del viento'),15000);const n=(j.libros||[]).length;o.style.color=n?'#2f8f5b':'#c8402a';o.textContent=n?`Funciona. Encontró ${n} resultados en ${[j.fuentes?.agapea?'Agapea':'',j.fuentes?.todostuslibros?'Todos tus libros':''].filter(Boolean).join(' y ')||'las librerías'}.`:'El buscador respondió, pero sin resultados. Revisa que pegaste el código completo.'}catch{o.style.color='#c8402a';o.textContent=await pxDiag(v)}}
+  const o=$('#pxres');if(!v){o.style.color='#c8402a';o.textContent='Primero pega la dirección de tu buscador. La copias en Cloudflare manteniendo apretado Visitar.';return}o.style.color='var(--mute)';o.textContent='Probando…';try{const j=await jget(v+'/buscar?q='+encodeURIComponent('el nombre del viento')+'&t='+Date.now(),20000);const n=(j.libros||[]).length;o.style.color=n?'#2f8f5b':'#c8402a';o.textContent=n?`Funciona. Encontró ${n} resultados en ${[j.fuentes?.agapea?'Agapea':'',j.fuentes?.todostuslibros?'Todos tus libros':''].filter(Boolean).join(' y ')||'las librerías'}.`:'El buscador respondió, pero las librerías no devolvieron libros. Revisa que pegaste el código más reciente (vuelve a tocar Copiar código del buscador) y prueba de nuevo en unos minutos.'}catch{o.style.color='#c8402a';o.textContent=await pxDiag(v)}}
  if(t==='saveKey'){S.settings.gkey=$('#gk').value.trim();await put('meta',S.settings);toast(S.settings.gkey?'Clave guardada':'Clave borrada')}
  if(t==='testKey'){S.settings.gkey=$('#gk').value.trim();await put('meta',S.settings);const o=$('#keyres');o.style.color='var(--mute)';o.textContent='Probando…';const r=await srcGoogle('cien años de soledad','');if(r.length){o.style.color='#2f8f5b';o.textContent=`Funciona. Google Books respondió con ${r.length} ${r.length===1?'resultado':'resultados'}.`}else{o.style.color='#c8402a';o.textContent=gErr||'Google Books no devolvió resultados.'}}
  if(t==='exp')exportar();

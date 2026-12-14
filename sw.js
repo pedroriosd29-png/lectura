@@ -1,4 +1,4 @@
-const V='mislecturas-v10';
+const V='mislecturas-v11';
 const ML='mislecturas-ml-1';
 const SHELL=['./','index.html','decor.js','manifest.webmanifest','icon-180.png','icon-192.png','icon-512.png'];
 const IMG='mislecturas-portadas';
@@ -16,7 +16,7 @@ self.addEventListener('fetch',e=>{
     return;
   }
   if(u.origin===location.origin){
-    const page=r.mode==='navigate'||u.pathname.endsWith('/')||u.pathname.endsWith('.html');
+    const page=r.mode==='navigate'||u.pathname.endsWith('/')||u.pathname.endsWith('.html')||u.pathname.includes('/buscador/');
     e.respondWith(caches.open(V).then(async c=>{
       const hit=await c.match(r,{ignoreSearch:true})||(r.mode==='navigate'?await c.match('index.html'):null);
       if(page){

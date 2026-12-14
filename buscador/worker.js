@@ -1,6 +1,7 @@
 // Ex Libris: buscador de librerías en español.
 // Recibe /buscar?q=texto y devuelve una lista en JSON con título, autor, páginas,
 // ISBN, editorial y portada, leída de Agapea y Todos tus libros.
+// /diag?q=texto revisa qué responde cada librería.
 // /img?u=URL devuelve una portada de esas librerías con permiso para que la app la guarde.
 const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'GET,OPTIONS' };
 const UA = { 'User-Agent': 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1', 'Accept-Language': 'es-ES,es;q=0.9' };
@@ -47,32 +48,52 @@ export function parseTTL(html) {
 }
 
 async function get(url) {
-  const r = await fetch(url, { headers: UA, cf: { cacheTtl: 3600, cacheEverything: true } });
-  if (!r.ok) throw new Error(r.status);
-  return await r.text();
+  const r = await fetch(url, { headers: UA, redirect: 'follow' });
+  const t = await r.text();
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  return t;
 }
-const json = (d, s = 200) => new Response(JSON.stringify(d), { status: s, headers: { ...CORS, 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'public, max-age=3600' } });
+const json = (d, cache) => new Response(JSON.stringify(d), { headers: { ...CORS, 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': cache ? 'public, max-age=3600' : 'no-store' } });
+const AG = e => 'https://www.agapea.com/buscar/buscador.php?texto=' + e;
+const TTL = e => 'https://www.todostuslibros.com/busquedas?keyword=' + e;
+
+// /diag?q=texto muestra qué responde cada librería, para revisar si alguna cambió o bloquea.
+async function diag(url, marca) {
+  try {
+    const r = await fetch(url, { headers: UA, redirect: 'follow' });
+    const t = await r.text();
+    return { estado: r.status, url: r.url, bytes: t.length, marcas: t.split(marca).length - 1, titulo: txt((t.match(/<title[^>]*>([\s\S]*?)<\/title>/i) || [])[1]).slice(0, 120), muestra: txt(t.replace(/<(script|style)[\s\S]*?<\/\1>/gi, ' ')).slice(0, 300) };
+  } catch (e) { return { error: String(e) }; }
+}
 
 export default {
-  async fetch(req) {
+  async fetch(req, env, ctx) {
     const u = new URL(req.url);
     if (req.method === 'OPTIONS') return new Response(null, { headers: CORS });
     if (u.pathname === '/img') {
       const t = u.searchParams.get('u') || '';
       if (!IMG_OK.test(t)) return new Response('Imagen no permitida', { status: 400, headers: CORS });
-      const r = await fetch(t, { headers: UA, cf: { cacheTtl: 86400, cacheEverything: true } });
+      const r = await fetch(t, { headers: UA, cf: { cacheTtlByStatus: { '200-299': 86400, '404': 60, '500-599': 0 } } });
       return new Response(r.body, { status: r.status, headers: { ...CORS, 'Content-Type': r.headers.get('Content-Type') || 'image/jpeg', 'Cache-Control': 'public, max-age=86400' } });
+    }
+    if (u.pathname === '/diag') {
+      const e = encodeURIComponent((u.searchParams.get('q') || 'dune').slice(0, 120));
+      return json({ agapea: await diag(AG(e), 'class=" resumen-mini"'), todostuslibros: await diag(TTL(e), 'class="book-col"') }, false);
     }
     if (u.pathname === '/buscar') {
       const q = (u.searchParams.get('q') || '').trim().slice(0, 120);
-      if (!q) return json([]);
+      if (!q) return json({ q, fuentes: {}, libros: [] }, false);
+      const cache = caches.default, key = new Request('https://exlibris.cache/buscar?q=' + encodeURIComponent(q.toLowerCase()));
+      const hit = await cache.match(key);
+      if (hit) return new Response(hit.body, { headers: { ...CORS, 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'public, max-age=3600' } });
       const e = encodeURIComponent(q);
-      const [a, b] = await Promise.allSettled([
-        get('https://www.agapea.com/buscar/buscador.php?texto=' + e).then(parseAgapea),
-        get('https://www.todostuslibros.com/busquedas?keyword=' + e).then(parseTTL)
-      ]);
-      const list = [...(a.value || []).slice(0, 15), ...(b.value || []).slice(0, 15)];
-      return json({ q, fuentes: { agapea: a.status === 'fulfilled', todostuslibros: b.status === 'fulfilled' }, libros: list });
+      const [a, b] = await Promise.allSettled([get(AG(e)).then(parseAgapea), get(TTL(e)).then(parseTTL)]);
+      const la = a.value || [], lb = b.value || [];
+      const list = [...la.slice(0, 15), ...lb.slice(0, 15)];
+      const res = json({ q, fuentes: { agapea: la.length, todostuslibros: lb.length }, libros: list }, list.length > 0);
+      // Solo se guarda en caché una búsqueda con resultados, para no repetir una respuesta vacía.
+      if (list.length) ctx.waitUntil(cache.put(key, res.clone()));
+      return res;
     }
     return new Response('Ex Libris: el buscador está funcionando.', { headers: { ...CORS, 'Content-Type': 'text/plain; charset=utf-8' } });
   }
