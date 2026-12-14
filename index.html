@@ -586,7 +586,7 @@ body.dragmode{-webkit-user-select:none;user-select:none;cursor:grabbing}
 
 <script>
 {
-const APP_VER='2026.12.14 (19)';
+const APP_VER='2026.12.14 (20)';
 const RND="ui-rounded,'SF Pro Rounded',-apple-system,sans-serif";
 const THEMES={
  auto:{n:'Automático',d:'Claro de día, oscuro de noche'},
@@ -1241,8 +1241,8 @@ async function jget(u,ms=9000){const c=new AbortController();const t=setTimeout(
 const SLANG={es:'Español',en:'Inglés',todos:'Todos'};const slang=()=>SLANG[S.settings.slang]?S.settings.slang:'es';
 const stripH=t=>String(t||'').replace(/<br\s*\/?>/gi,'\n').replace(/<[^>]+>/g,'').replace(/&nbsp;/g,' ').replace(/&amp;/g,'&').replace(/&quot;/g,'"').replace(/&#39;/g,"'").trim();
 // portada grande de la edición española por ISBN (catálogo CEGAL, el mismo de Todos tus libros), pasando por el buscador propio
-// las portadas del catálogo CEGAL llevan la marca de agua de Todos tus libros: se muestran en la lista pero nunca se guardan
-const marcada=u=>/cegal/.test(decodeURIComponent(String(u||'')));
+// las portadas de CEGAL (Todos tus libros) y de Agapea llevan marca de agua: se muestran en la lista pero nunca se guardan
+const marcada=u=>/cegal|agapea/.test(decodeURIComponent(String(u||'')));
 const CEG=i=>{const px=(S.settings.proxy||'').trim();i=String(i||'');return px&&/^97884\d{8}$/.test(i)?px+'/img?u='+encodeURIComponent(`https://static.cegal.es/imagenes/marcadas/${i.slice(0,7)}/${i.slice(0,12)}.gif`):''};
 const isPh=(u,im)=>/cegal/.test(decodeURIComponent(u||''))&&(im.naturalWidth||im.width)===250&&(im.naturalHeight||im.height)===375;
 window.imgFb=im=>{const f=im.dataset.fb;if(f){im.dataset.fb='';im.src=f}else{const n=document.createElement('span');n.className='nb';im.replaceWith(n)}};
@@ -1276,10 +1276,18 @@ async function buscar(q){q=q.trim();if(!q)return;buscar.q=q;const box=$('#sres')
  buscar.html=(out.length?out.map((o,i)=>`<button class="res" data-a="pickres" data-i="${i}">${o.img?`<img src="${esc(o.img)}" data-fb="${esc(o.img2||'')}" alt="" loading="lazy" onerror="imgFb(this)" onload="imgOk(this)">`:'<span class="nb"></span>'}<span><b>${esc(o.title)}</b><small>${esc(o.author)}${o.pub?' · '+esc(o.pub):''}${o.pages?' · '+esc(o.pages)+' pág.':''}</small><span class="src">${esc(o.src)}</span></span></button>`).join(''):`<p style="color:var(--mute)">${navigator.onLine===false?'No hay conexión a internet.':'No encontré ese libro.'}</p>`)
  +`<div class="card" style="margin-top:12px"><p style="margin:0 0 10px;font-size:14px;color:var(--mute)">${gErr?esc(gErr)+' ':''}¿No aparece tu libro?</p><p style="margin:-4px 0 10px;font-size:12px;color:var(--mute)">Resultados por fuente: ${esc(fuentes)}</p><div class="acts" style="margin-top:0"><a class="btn alt" href="${esc(gq(q+' libro'))}" target="_blank" rel="noopener" style="text-decoration:none">Buscar en Google</a><a class="btn alt" href="${esc(bl)}" target="_blank" rel="noopener" style="text-decoration:none">Ver en Buscalibre</a></div><button class="btn" data-a="manual" style="width:100%;margin-top:10px">Agregar a mano</button><p style="margin:10px 0 0;font-size:13px;color:var(--mute)">En Google o Buscalibre puedes ver el número de páginas. Para la portada, mantén presionada la imagen, elige "Guardar en Fotos" y luego súbela con el botón Portada.</p></div>`;
  const b2=$('#sres');if(b2)b2.innerHTML=buscar.html}
+// más portadas: todas las ediciones de la obra en Open Library y Google Books sin filtro de idioma
+async function olEdCovers(t){try{const j=await jget(`https://openlibrary.org/search.json?limit=3&fields=key,title&title=${encodeURIComponent(t.title||'')}${t.author?'&author='+encodeURIComponent(String(t.author).split(/[,&]/)[0]):''}`);const out=[];
+ for(const d of (j.docs||[]).slice(0,2)){try{const e=await jget(`https://openlibrary.org${d.key}/editions.json?limit=80`,12000);for(const ed of e.entries||[]){const c=(ed.covers||[]).find(x=>x>0);if(!c)continue;const es=(ed.languages||[]).some(l=>/spa/.test(l.key||''));out.push({title:ed.title||d.title,img:`https://covers.openlibrary.org/b/id/${c}-L.jpg`,src:'Open Library',es})}}catch{}}
+ return out.sort((a,b)=>b.es-a.es)}catch{return[]}}
+async function gCovers(t){const k=(S.settings.gkey||'').trim();try{const q=`intitle:${t.title||''}${t.author?' inauthor:'+String(t.author).split(/[,&]/)[0]:''}`;const r=await fetch('https://www.googleapis.com/books/v1/volumes?maxResults=40&printType=books&q='+encodeURIComponent(q)+(k?'&key='+encodeURIComponent(k):''));const j=await r.json();
+ return(j.items||[]).map(it=>{const v=it.volumeInfo||{},im=v.imageLinks||{};const u=gimg(im);return u?{title:v.title||'',img:u,src:'Google Books'}:null}).filter(Boolean)}catch{return[]}}
 async function coverSearch(t){const q=[t.title,t.author].filter(Boolean).join(' ').trim();if(!q)return[];const isbn=(t.isbn||'').replace(/[-\s]/g,'');
- const L=await Promise.all([srcApple(q,''),srcGoogle(q,''),srcOL(t.title||q,'',t.author||''),isbn?srcOL('',isbn):Promise.resolve([]),isbn?srcGoogle('',isbn):Promise.resolve([]),isbn?srcApple('',isbn):Promise.resolve([]),srcLib(isbn||q,'')]);
- const nt=norm(t.title),key=nt.split(' ').slice(0,3).join(' ');const ok=r=>r.img&&(!nt||norm(r.title).includes(key)||nt.includes(norm(r.title).slice(0,15)));
- const seen=new Set();return L.flat().map(r=>r.big?{...r,img:r.big}:r).filter(r=>!marcada(r.img)).filter(r=>ok(r)&&!seen.has(r.img)&&seen.add(r.img)).slice(0,18)}
+ const L=await Promise.all([isbn?srcApple('',isbn):Promise.resolve([]),isbn?srcGoogle('',isbn):Promise.resolve([]),isbn?srcOL('',isbn):Promise.resolve([]),srcApple(q,''),srcGoogle(q,''),gCovers(t),olEdCovers(t),srcOL(t.title||q,'',t.author||'')]);
+ const nt=norm(t.title),key=nt.split(' ').slice(0,2).join(' ');const ok=r=>r.img&&(!nt||!r.title||norm(r.title).includes(key)||nt.includes(norm(r.title).slice(0,12)));
+ const seen=new Set();const all=L.flat().filter(r=>!marcada(r.img)).filter(r=>ok(r)&&!seen.has(r.img)&&seen.add(r.img));
+ // primero las que coinciden con el ISBN y después se intercalan las fuentes para que haya variedad
+ const first=L.slice(0,3).flat().map(r=>r.img);const G={};for(const r of all)(G[r.src]=G[r.src]||[]).push(r);const out=all.filter(r=>first.includes(r.img));const Q=Object.values(G).map(g=>g.filter(r=>!out.includes(r)));while(out.length<60&&Q.some(g=>g.length))for(const g of Q)if(g.length)out.push(g.shift());return out.slice(0,60)}
 async function pagesFor(t){try{if(S.settings.proxy){const L=await srcLib([t.title,t.author].filter(Boolean).join(' '),t.isbn||'');const key0=norm(t.title).split(' ').slice(0,3).join(' ');const m0=L.find(x=>x.pages&&norm(x.title).includes(key0));if(m0)return m0.pages}const key=norm(t.title).split(' ').slice(0,3).join(' ');const r=await srcOL(t.title,'',(t.author||'').split(/[,&]/)[0]);const m=r.find(x=>x.pages&&norm(x.title).includes(key));if(m)return m.pages;const g=await srcGoogle(`intitle:${t.title} ${t.author||''}`,'');const n=g.find(x=>x.pages&&norm(x.title).includes(key));return n?n.pages:''}catch{return ''}}
 
 let zx=null;
