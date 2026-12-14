@@ -188,7 +188,18 @@ nav.tabs a.on{color:var(--brand2)}
 .w-pergamino{--wall:radial-gradient(ellipse at center,#0000 48%,#8a6a3a45),linear-gradient(180deg,#efe0bf,#e2cda1)}
 .fl{--pg:repeating-linear-gradient(180deg,#00000057 0,#0000 14px,#0000 var(--H),var(--pt) var(--H),var(--pt) calc(var(--H) + 3px),var(--plank) calc(var(--H) + 3px),var(--plank) calc(var(--H) + var(--P) - 5px),var(--plank2) calc(var(--H) + var(--P) - 5px),var(--plank2) calc(var(--H) + var(--P)));position:relative;display:flex;flex-wrap:wrap;align-items:flex-end;align-content:flex-start;gap:var(--P) 0;padding:0 8px var(--P);background:var(--pg);min-height:calc(var(--H) + var(--P))}
 .stk{height:var(--H);display:flex;flex-direction:column;justify-content:flex-end;align-items:center;flex:none;position:relative}
-.stk.sd{margin:0 5px}
+.cubs{position:absolute;left:12px;right:12px;top:6px;display:grid;gap:8px;z-index:2;pointer-events:auto}
+.cub{position:relative;border:0;padding:0 0 9px;display:flex;align-items:flex-end;justify-content:center;border-radius:6px;background:linear-gradient(180deg,#0000004d,#00000026 60%,#0000);box-shadow:inset 0 0 0 5px var(--side),inset 0 14px 14px -8px #000b,inset 0 -9px 0 var(--plank),inset 0 -12px 0 var(--pt);overflow:hidden}
+.cub .dv,.cub .pv{position:relative;z-index:1;filter:drop-shadow(0 4px 3px #0008)}
+.cub .cubl{position:absolute;left:22%;right:22%;top:5px;height:3px;border-radius:2px;background:var(--lc);box-shadow:0 0 6px 1px var(--lc);opacity:var(--lb,.7)}
+.cub .cubl::after{content:"";position:absolute;left:-40%;right:-40%;top:3px;height:90px;background:radial-gradient(ellipse 50% 100% at 50% 0,var(--lg),transparent 75%)}
+.cub em{font-style:normal;font-size:24px;color:#ffffff70;margin-bottom:24px}
+.cub.sel{outline:3px solid var(--acc);outline-offset:-2px}
+.case:not(.on) .cub.vac{opacity:.85}
+.fl.hascub>.garl:not(.v),.fl.hascub>.ledb,.fl.hascub>.spots{top:var(--ct)}
+.fl.hascub>.bkl{top:var(--ct)}.fl.hascub>.fln{top:calc(var(--ct) + 4px)}
+.fl.hascub::before{content:"";position:absolute;left:8px;right:8px;top:calc(var(--ct) - 8px);height:8px;background:linear-gradient(180deg,var(--pt),var(--plank) 35%,var(--plank2));box-shadow:0 4px 6px #0007;z-index:2;border-radius:2px}
+.stk.sd{margin:0 5px}.stk.tall{z-index:3}.stk>.it{flex:none}
 .stk .sp{box-shadow:inset -3px 0 6px -2px #0007,inset 3px 0 4px -2px #ffffff40,1px 0 1px #0005}
 .it{display:block;line-height:0;position:relative;transition:transform .18s;touch-action:manipulation}
 .it.sel{transform:translateY(-8px);outline:3px solid var(--acc);outline-offset:2px;border-radius:4px;z-index:3}
@@ -575,7 +586,7 @@ body.dragmode{-webkit-user-select:none;user-select:none;cursor:grabbing}
 
 <script>
 {
-const APP_VER='2026.12.14 (16)';
+const APP_VER='2026.12.14 (17)';
 const RND="ui-rounded,'SF Pro Rounded',-apple-system,sans-serif";
 const THEMES={
  auto:{n:'Automático',d:'Claro de día, oscuro de noche'},
@@ -678,7 +689,7 @@ function normIt(x){if(!x||typeof x!=='object')return null;
  if(x.t==='x')return{t:'x'};return null}
 function normSh(s){const seen=new Set();const ok=x=>{const o=normIt(x);if(!o)return null;if(o.t==='b'){if(seen.has(o.id))return null;seen.add(o.id)}return o};
  let floors=[];
- if(Array.isArray(s.floors)){for(const f of s.floors){if(!f||typeof f!=='object')continue;const st=[];for(const k of Array.isArray(f.st)?f.st:[]){if(!Array.isArray(k))continue;let L=k.map(ok).filter(Boolean);if(L.some(x=>x.t==='x'))L=[{t:'x'}];if(L.length)st.push(L)}floors.push({h:FH[f.h]?f.h:'m',st,...(['c','r','sb','se'].includes(f.al)?{al:f.al}:{})})}}
+ if(Array.isArray(s.floors)){for(const f of s.floors){if(!f||typeof f!=='object')continue;const st=[];for(const k of Array.isArray(f.st)?f.st:[]){if(!Array.isArray(k))continue;let L=k.map(ok).filter(Boolean);if(L.some(x=>x.t==='x'))L=[{t:'x'}];if(L.length)st.push(L)}const fo={h:FH[f.h]?f.h:'m',st,...(['c','r','sb','se'].includes(f.al)?{al:f.al}:{})};if(f.cub&&typeof f.cub==='object'&&(fo.h==='l'||fo.h==='xl')){const n=clamp(Math.round(+f.cub.n||3),2,6);const it=(Array.isArray(f.cub.it)?f.cub.it:[]).slice(0,n).map(x=>{const o=normIt(x);return o&&(o.t==='d'||o.t==='p')?o:null});while(it.length<n)it.push(null);fo.cub={n,it}}floors.push(fo)}}
  else{const src=Array.isArray(s.items)?s.items:(Array.isArray(s.bookIds)?s.bookIds.map(id=>({t:'b',id})):[]);const st=[];let pile=null,ph=0;
   for(const x of src){const o=ok(x);if(!o)continue;
    if(o.t==='b'&&o.v==='flat'){const b=book(o.id);const th=b?spineDims(b).w:30;if(pile&&ph+th<=182){pile.push(o);ph+=th}else{pile=[o];ph=th;st.push(pile)}continue}
@@ -694,7 +705,7 @@ function syncSh(s){s.bookIds=shItems(s).filter(i=>i.t==='b').map(i=>i.id);return
 function itDims(x){if(!x)return null;if(x.t==='b'){const b=book(x.id);if(!b)return null;const d=spineDims(b);if(x.v==='cover'){const h=d.h+4;return{w:Math.round(h*.66),h}}if(x.v==='flat')return{w:Math.round(d.h*.92),h:d.w};if(x.v==='lean'||x.v==='leanr')return{w:d.w+Math.round(d.h*.16),h:d.h};return d}
  if(x.t==='d'){const d=DEC[x.k];if(!d)return null;const z=x.z||1;return{w:Math.round(decW(d)*z),h:Math.round(d.h*z)}}
  if(x.t==='p')return{w:x.w,h:x.h};if(x.t==='x')return{w:20,h:0};if(x.t==='g')return{w:x.w,h:0};return null}
-const stW=k=>Math.max(0,...k.map(x=>(itDims(x)||{w:0}).w)),stH=k=>k.reduce((a,x)=>a+((itDims(x)||{h:0}).h),0);
+const stW=k=>Math.max(0,...k.filter((x,i)=>i===0||(x.t==='b'&&x.v==='flat')).map(x=>(itDims(x)||{w:0}).w)),stH=k=>k.reduce((a,x)=>a+((itDims(x)||{h:0}).h),0);
 function lineW(){const e=document.querySelector('#v-estantes .case .fl');const w=e?e.clientWidth-16:0;return w>120?w:Math.max(220,Math.min(innerWidth,1180)-90)}
 function placeIt(s,it){const W=lineW(),w=stW([it]);for(const f of s.floors){const used=f.st.reduce((a,k)=>a+stW(k)+3,0);if(used+w<=W){f.st.push([it]);return}}
  const last=s.floors[s.floors.length-1];if(!last.st.length){last.st.push([it]);return}s.floors.push({h:last.h,st:[[it]]})}
@@ -831,13 +842,17 @@ function itHTML(s,x,f,k,j,on){const d=itDims(x);if(!d)return '';let inner='',lab
 function lcol(L){return L.col==='propio'&&L.cc?L.cc:(LCOL[L.col]||LCOL.calida)[1]}
 function rgba(h,a){const n=parseInt(h.slice(1),16);return `rgba(${n>>16&255},${n>>8&255},${n&255},${a})`}
 function garl(L,v,n){const m=L.tipo==='hadas'?n*2:n;return `<div class="garl ${v||''} t-${L.tipo} c-${L.col}" aria-hidden="true">${'<i></i>'.repeat(m)}</div>`}
-function floorH(fl){return Math.max(FH[fl.h]||232,...fl.st.map(k=>stH(k)+26))}
+const CUBH={l:104,xl:134};const cubH=fl=>fl.cub?CUBH[fl.h]||104:0;
+function floorH(fl){return Math.max(FH[fl.h]||232,...fl.st.map(k=>stH(k)+26))+(fl.cub?cubH(fl)+14:0)}
+function cubHTML(s,fl,f,on,L){const ch=cubH(fl);return `<div class="cubs" style="height:${ch}px;grid-template-columns:repeat(${fl.cub.n},1fr)">${fl.cub.it.map((x,i)=>{let inner='';if(x){const d=itDims(x);const sc=Math.min(1,(ch-14)/Math.max(1,d.h),Math.max(.2,(lineW()/fl.cub.n-14)/Math.max(1,d.w)));const w=Math.round(d.w*sc),h=Math.round(d.h*sc);inner=x.t==='d'?`<span class="dv" style="height:${h}px;width:${w}px">${svgU(DEC[x.k].svg)}</span>`:`<img class="pv" src="${esc(x.src)}" alt="" draggable="false" style="height:${h}px;width:${w}px">`}
+ const se=on&&cubSel&&cubSel.s===s.id&&cubSel.f===f&&cubSel.i===i;return `<button class="cub${se?' sel':''}${x?'':' vac'}" data-a="cubtap" data-s="${esc(s.id)}" data-fi="${f}" data-i="${i}" aria-label="Compartimento ${i+1}">${L.pos!=='no'?'<i class="cubl"></i>':''}${inner}${!x&&on?'<em>+</em>':''}</button>`}).join('')}</div>`}
+let cubSel=null;
 function caseHTML(s,on){const L=s.light,ds=s.ds||{},n=Math.max(4,Math.min(42,Math.round(lineW()/44*(LDENS[L.den]||LDENS.normal)[1])));const lc=lcol(L),br=(L.br||70)/100;const lt=LIGHTW.includes(s.wall)||s.wall==='madera'&&LIGHTM.includes(s.mat);const empty=!s.bookIds.length&&!shItems(s).length;
  let rows='';
  s.floors.forEach((fl,f)=>{const H=floorH(fl);
-  const stk=fl.st.map((k,ki)=>k[0].t==='x'?`<button class="stk dvx${isSel(on,f,ki,0)?' sel':''}" data-it="${f},${ki},0" data-s="${esc(s.id)}" aria-label="División"></button>`:`<div class="stk${k.some(x=>x.t!=='b')||k.some(x=>x.t==='b'&&x.v!=='spine')?' sd':''}">${k.map((x,j)=>itHTML(s,x,f,ki,j,on)).reverse().join('')}</div>`).join('');
+  const stk=fl.st.map((k,ki)=>k[0].t==='x'?`<button class="stk dvx${isSel(on,f,ki,0)?' sel':''}" data-it="${f},${ki},0" data-s="${esc(s.id)}" aria-label="División"></button>`:`<div class="stk${k[0].t!=='b'||k[0].v!=='spine'?' sd':''}${k.length>1?' tall':''}" style="width:${stW(k)}px">${k.map((x,j)=>itHTML(s,x,f,ki,j,on)).reverse().join('')}</div>`).join('');
   const vac=!fl.st.length?(on?'<div class="fvac">Piso vacío. Arrastra aquí un libro o un adorno.</div>':(empty&&f===0?'<div class="fvac">Estante vacío. Toca "+ Libros" para llenarlo y "+ Adorno" para decorarlo.</div>':'')):'';
-  rows+=`<div class="fl${fl.al?' al-'+fl.al:''}" data-fl="${f}" style="--H:${H}px">${L.pos==='pisos'?garl(L,'',Math.max(6,n-3)):''}${L.pos==='bajo'?'<i class="ledb"></i>':''}${L.pos==='focos'?'<i class="spots"><b></b><b></b><b></b></i>':''}${L.pos==='fondo'?'<i class="bkl"></i>':''}${on?`<span class="fln">Piso ${f+1}</span>`:''}${stk}${vac}</div>`});
+  const ch=cubH(fl);rows+=`<div class="fl${fl.al?' al-'+fl.al:''}${ch?' hascub':''}" data-fl="${f}" style="--H:${H}px;--ct:${ch?ch+14:0}px">${ch?cubHTML(s,fl,f,on,L):''}${L.pos==='pisos'?garl(L,'',Math.max(6,n-3)):''}${L.pos==='bajo'?'<i class="ledb"></i>':''}${L.pos==='focos'?'<i class="spots"><b></b><b></b><b></b></i>':''}${L.pos==='fondo'?'<i class="bkl"></i>':''}${on?`<span class="fln">Piso ${f+1}</span>`:''}${stk}${vac}</div>`});
  const top=L.pos==='arriba'||L.pos==='marco'?garl(L,'top',n):'',sides=L.pos==='lados'||L.pos==='marco'?garl(L,'v',7)+garl(L,'v r',7):'';
  return `<div class="cw f-${s.frame}">${s.frame==='clasico'?'<div class="crown m-'+s.mat+'"></div>':''}<div class="case m-${s.mat} w-${s.wall} f-${s.frame} l-${L.pos} an-${L.an||'tw'} sh-${ds.sh||'normal'} tb-${ds.tb||'normal'}${lt?' lt':''}${on?' on':''}" style="--lc:${lc};--lg:${rgba(lc,(.15+br*.6).toFixed(2))};--lb:${br};--gp:${ds.gap||0}px${L.amb?`;--amb:${rgba(lc,(L.amb/100*.55).toFixed(2))}`:''}${ds.wc?`;--wd1:${ds.wc};--wd2:${shade(ds.wc,-.35)};--wall:linear-gradient(180deg,${ds.wc},${shade(ds.wc,-.35)})`:''}${ds.mc?`;--side:${shade(ds.mc,-.22)};--plank:${ds.mc};--plank2:${shade(ds.mc,-.38)};--pt:${shade(ds.mc,.22)}`:''}" data-s="${esc(s.id)}">${L.amb?'<i class="amb"></i>':''}${top}${sides}${rows}</div>${s.frame==='clasico'?'<div class="plinth m-'+s.mat+'"></div>':''}${s.frame==='moderno'?'<div class="legs"><i></i><i></i></div>':''}</div>`}
 function miniCase(fr,mat,wall){const bk=['#b23a48','#2f7d6d','#d98e04','#23295e','#5b3a8c','#c9a227','#1f6fb2'];const books=n=>Array.from({length:n},(_,i)=>`<i style="height:${62+(i*17)%34}px;background:${bk[(i*3+n)%7]}"></i>`).join('');
@@ -853,7 +868,9 @@ function vEstantes(){
  $('#v-estantes').innerHTML=h;
  const a=$('#arr'),s=arrange&&shelf(arrange);
  if(s){a.classList.add('on');if(sel&&!getIt(s,sel))sel=null;const x=sel&&getIt(s,sel);const B=(act,t,ex='')=>`<button class="btn alt" data-a="${act}" ${ex}>${t}</button>`;
-  if(x){const F=s.floors[sel.f].st,st=F[sel.k],left=F[sel.k-1];const canStack=x.t!=='x'&&st.length===1&&left&&left[0].t!=='x';
+  const cx=cubSel&&cubSel.s===s.id&&s.floors[cubSel.f]&&s.floors[cubSel.f].cub&&s.floors[cubSel.f].cub.it[cubSel.i];
+  if(cx&&!x){a.innerHTML=`<div class="in"><p>Compartimento ${cubSel.i+1} de la repisa para figuras.</p>${B('cubl','‹ Izquierda')}${B('cubr','Derecha ›')}${B('cubswap','Cambiar figura')}${B('cubdown','Bajar al piso')}${B('cubout','Quitar')}<button class="btn" data-a="cubdone">Listo</button></div>`}
+  else if(x){const F=s.floors[sel.f].st,st=F[sel.k],left=F[sel.k-1];const canStack=x.t!=='x'&&st.length===1&&left&&left[0].t!=='x';
    a.innerHTML=`<div class="in">${B('mvl','‹ Izquierda')}${B('mvr','Derecha ›')}${sel.f>0?B('mvu','Subir de piso'):''}${sel.f<s.floors.length-1?B('mvd','Bajar de piso'):''}${canStack?B('mvstack','Apilar a la izquierda'):''}${st.length>1?B('mvunstack','Separar de la pila'):''}${B('mvstart','« Al inicio')}${B('mvend','Al final »')}${x.t==='b'?['spine','cover','flat','lean','leanr'].map(v=>`<button class="btn alt${x.v===v?' on':''}" data-a="view" data-v="${v}">${{spine:'Canto',cover:'Portada',flat:'Acostado',lean:'Inclinado ›',leanr:'‹ Inclinado'}[v]}</button>`).join(''):''}${x.t==='d'||x.t==='p'?B('zm','Más chico')+B('zp','Más grande'):''}${x.t==='g'?B('zm','Más angosto')+B('zp','Más ancho'):''}${B('mvout',x.t==='b'?'Sacar del estante':'Quitar')}<button class="btn" data-a="arrdone">Listo</button></div>`}
   else a.innerHTML=`<div class="in"><p>Mantén presionado un libro o adorno y arrástralo donde quieras. Si lo sueltas encima de otro, queda apilado. Toca uno para ver más opciones.</p>${B('addfloor','+ Piso')}${B('adddiv','+ División')}${B('addgap','+ Espacio')}${B('decadd','+ Adorno',`data-s="${esc(s.id)}"`)}${B('mueble','Mueble y luces',`data-s="${esc(s.id)}"`)}<button class="btn" data-a="arrdone">Listo</button></div>`;
   $('main').classList.add('arr');$('main').style.paddingBottom=`calc(${a.offsetHeight+96}px + var(--sb))`}
@@ -1403,7 +1420,7 @@ function personalizar(sid){const s=shelf(sid);
  <label>Grosor de las repisas</label><div class="tg">${[['delgada','Delgadas'],['normal','Normales'],['gruesa','Gruesas']].map(([k,n])=>`<button data-a="shds" data-p="tb" data-v="${k}" data-s="${esc(s.id)}" class="${((s.ds||{}).tb||'normal')===k?'on':''}">${n}</button>`).join('')}</div>
  <label>Color propio del fondo</label><div class="sw"><button class="txt${!(s.ds||{}).wc?' on':''}" data-a="shds" data-p="wc" data-v="" data-s="${esc(s.id)}">El del fondo elegido</button><input type="color" id="shwc" data-s="${esc(s.id)}" value="${esc((s.ds||{}).wc||'#3b2618')}" aria-label="Color del fondo"></div>
  <label>Color propio del mueble</label><div class="sw"><button class="txt${!(s.ds||{}).mc?' on':''}" data-a="shds" data-p="mc" data-v="" data-s="${esc(s.id)}">El de la madera elegida</button><input type="color" id="shmc" data-s="${esc(s.id)}" value="${esc((s.ds||{}).mc||'#8d5f3b')}" aria-label="Color del mueble"></div></div>
- <div class="card"><h3>Pisos y divisiones</h3><p class="hint">Si pones algo más alto que el piso, el piso crece solo.</p>${s.floors.map((fl,i)=>`<div class="frow"><div class="frh"><b>Piso ${i+1}</b><span>${cnt(fl)}</span></div><div class="tg">${Object.entries(FHN).map(([k,n])=>`<button data-a="shfh" data-i="${i}" data-v="${k}" data-s="${esc(s.id)}" class="${fl.h===k?'on':''}">${n}</button>`).join('')}<button data-a="shfdiv" data-i="${i}" data-s="${esc(s.id)}">+ División</button>${s.floors.length>1?`<button data-a="shfdel" data-i="${i}" data-s="${esc(s.id)}">Quitar piso</button>`:''}</div><label style="margin-top:8px">Alinear</label><div class="tg">${[['l','Izquierda'],['c','Centro'],['r','Derecha'],['sb','Repartido']].map(([k,n])=>`<button data-a="shfal" data-i="${i}" data-v="${k}" data-s="${esc(s.id)}" class="${(fl.al||'l')===k?'on':''}">${n}</button>`).join('')}</div></div>`).join('')}
+ <div class="card"><h3>Pisos y divisiones</h3><p class="hint">Si pones algo más alto que el piso, el piso crece solo.</p>${s.floors.map((fl,i)=>`<div class="frow"><div class="frh"><b>Piso ${i+1}</b><span>${cnt(fl)}</span></div><div class="tg">${Object.entries(FHN).map(([k,n])=>`<button data-a="shfh" data-i="${i}" data-v="${k}" data-s="${esc(s.id)}" class="${fl.h===k?'on':''}">${n}</button>`).join('')}<button data-a="shfdiv" data-i="${i}" data-s="${esc(s.id)}">+ División</button>${s.floors.length>1?`<button data-a="shfdel" data-i="${i}" data-s="${esc(s.id)}">Quitar piso</button>`:''}</div>${fl.h==='l'||fl.h==='xl'?`<label style="margin-top:8px">Repisa para figuras arriba</label><div class="tg">${[0,2,3,4,5,6].map(k=>`<button data-a="shfcub" data-i="${i}" data-v="${k}" data-s="${esc(s.id)}" class="${(fl.cub?fl.cub.n:0)===k?'on':''}">${k?k+' espacios':'No'}</button>`).join('')}</div>`:''}<label style="margin-top:8px">Alinear</label><div class="tg">${[['l','Izquierda'],['c','Centro'],['r','Derecha'],['sb','Repartido']].map(([k,n])=>`<button data-a="shfal" data-i="${i}" data-v="${k}" data-s="${esc(s.id)}" class="${(fl.al||'l')===k?'on':''}">${n}</button>`).join('')}</div></div>`).join('')}
  <div class="acts" style="grid-template-columns:1fr"><button class="btn alt" data-a="shfadd" data-s="${esc(s.id)}">+ Agregar piso</button></div></div>
  <div class="acts" style="grid-template-columns:1fr 1fr"><button class="btn alt" data-a="decadd" data-s="${esc(s.id)}">Agregar adornos</button><button class="btn" data-a="back">Listo</button></div><div style="height:20px"></div></div>`};
  sheet(fn)}
@@ -1458,8 +1475,10 @@ async function shSet(a,el){const s=shelf(el.dataset.s);if(!s)return;const v=el.d
  if(a==='shset')s[el.dataset.p]=v;
  else if(a==='shlight')s.light[el.dataset.p]=v;
  else if(a==='shds'){s.ds=s.ds||{};if(v)s.ds[el.dataset.p]=v;else delete s.ds[el.dataset.p]}
+ else if(a==='shfcub'){const fl=s.floors[i],k=+v;if(!k)delete fl.cub;else{const old=fl.cub?fl.cub.it:[];const it=old.slice(0,k);const sobr=old.slice(k).filter(Boolean);while(it.length<k)it.push(null);fl.cub={n:k,it};if(sobr.length){fl.st.push(...sobr.map(x=>[x]));toast('Los adornos que no cupieron pasaron al piso')}}}
+ else if(a==='shfh'&&false){}
  else if(a==='shfal'){if(v==='l')delete s.floors[i].al;else s.floors[i].al=v}
- else if(a==='shfh')s.floors[i].h=v;
+ else if(a==='shfh'){const fl=s.floors[i];fl.h=v;if(fl.cub&&v!=='l'&&v!=='xl'){const it=fl.cub.it.filter(Boolean);delete fl.cub;if(it.length){fl.st.push(...it.map(x=>[x]));toast('La repisa para figuras necesita un piso alto. Sus adornos pasaron al piso.')}}}
  else if(a==='shpre'){const o=PRESETS[i][1];s.frame=o.frame;s.mat=o.mat;s.wall=o.wall;s.light={...o.light};toast(`Estilo ${PRESETS[i][0]}`)}
  else if(a==='shfdiv'){const L=s.floors[i].st;L.splice(Math.ceil(L.length/2),0,[{t:'x'}]);toast(`División agregada en el piso ${i+1}`)}
  else if(a==='shfadd'){s.floors.push({h:s.floors[s.floors.length-1].h,st:[]});toast('Piso agregado')}
@@ -1613,12 +1632,24 @@ async function limpiarBorde(src){const im=await loadImg(src);const W=im.naturalW
  x.putImageData(id,0,0);return c.toDataURL('image/png')}
 function nearComp(m,gi){const{gw,gh,comp}=m;const x=gi%gw,y=(gi-x)/gw;for(const[dx,dy]of[[1,0],[-1,0],[0,1],[0,-1]]){const X=x+dx,Y=y+dy;if(X>=0&&Y>=0&&X<gw&&Y<gh&&comp[Y*gw+X])return true}return false}
 document.addEventListener('click',e=>{const c=e.target.closest('#figc');if(!c)return;const top=stack[stack.length-1];const st=top&&top.fig;if(!st||!st.cv)return;const r=c.getBoundingClientRect();figAuto(st,(e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height)});
+function cubPut(s,it){if(!cubTgt||cubTgt.s!==s.id)return false;const fl=s.floors[cubTgt.f];if(!fl||!fl.cub)return false;fl.cub.it[cubTgt.i]=it;cubSel={...cubTgt};cubTgt=null;return true}
+let cubTgt=null;
+async function cubTap(el){const sid=el.dataset.s,f=+el.dataset.fi,i=+el.dataset.i;const s=shelf(sid);if(!s)return;const fl=s.floors[f];if(!fl||!fl.cub)return;const x=fl.cub.it[i];
+ if(arrange!==sid){if(!x){cubTgt={s:sid,f,i};decorPicker(sid)}return}
+ if(!x){cubTgt={s:sid,f,i};cubSel={s:sid,f,i};decorPicker(sid);return}
+ cubSel=cubSel&&cubSel.s===sid&&cubSel.f===f&&cubSel.i===i?null:{s:sid,f,i};sel=null;render()}
+async function cubAct(a){const c=cubSel;if(!c)return;const s=shelf(c.s);const fl=s&&s.floors[c.f];if(!fl||!fl.cub)return;const x=fl.cub.it[c.i];
+ if(a==='cubout'){fl.cub.it[c.i]=null;cubSel=null}
+ else if(a==='cubdown'&&x){fl.cub.it[c.i]=null;fl.st.push([x]);cubSel=null;toast('Pasó al piso')}
+ else if(a==='cubl'||a==='cubr'){const j=c.i+(a==='cubl'?-1:1);if(j<0||j>=fl.cub.n)return;[fl.cub.it[c.i],fl.cub.it[j]]=[fl.cub.it[j],fl.cub.it[c.i]];cubSel={...c,i:j}}
+ else if(a==='cubswap'){cubTgt={...c};decorPicker(c.s);return}
+ await put('shelves',s);render()}
 async function figPut(full){const fn=stack[stack.length-1];const st=fn&&fn.fig;if(!st||!st.cv)return;const s=st.sid?shelf(st.sid):null;if(st.sid&&!s)return;let src,ar;
  if(full){const o=document.createElement('canvas');const r=Math.min(1,420/Math.max(st.cv.width,st.cv.height));o.width=Math.round(st.cv.width*r);o.height=Math.round(st.cv.height*r);o.getContext('2d').drawImage(st.cv,0,0,o.width,o.height);src=o.toDataURL('image/jpeg',.86);ar=o.width/o.height}
  else{if(!st.cut)return;src=st.cut.src;ar=st.cut.ar}
  const nm=($('#fignm')||{}).value;if(nm!=null)st.name=nm.trim();S.figs.items.push({id:uid(),src,ar,name:st.name||'',col:st.col||'',at:Date.now()});await saveFigs();
  if(!s){back();toast('Figura guardada en tu colección');return}
- const h=FIGH[st.size];insertIt(s,{t:'p',src,h,w:clamp(Math.round(h*ar),16,420)});await put('shelves',s);stack.pop();back();toast('Figura agregada al estante y guardada en tu colección')}
+ const h=FIGH[st.size];const pit={t:'p',src,h,w:clamp(Math.round(h*ar),16,420)};if(!cubPut(s,pit))insertIt(s,pit);await put('shelves',s);stack.pop();back();toast('Figura agregada al estante y guardada en tu colección')}
 /* compartir y respaldo */
 function compartirNota(nid){const n=S.notes.find(x=>x.id===nid),b=book(n.bookId);const c=document.createElement('canvas');c.width=c.height=1080;const x=c.getContext('2d');
  const bg=b.coverColor||colOf(b.title+n.id);x.fillStyle=bg;x.fillRect(0,0,1080,1080);const fg=txtOn(bg);x.fillStyle=fg;x.font='bold 160px Georgia,serif';x.globalAlpha=.25;x.textAlign='left';x.fillText('“',80,230);x.globalAlpha=1;
@@ -1647,7 +1678,7 @@ async function importar(file){let j;try{j=JSON.parse(await file.text());if(j.app
 document.addEventListener('click',async e=>{
  const el=e.target.closest('[data-a],[data-b],[data-f],[data-tag],[data-mv],[data-sy],[data-day],[data-it]');if(!el||el.closest('#dlg'))return;
  if(el.dataset.it!==undefined&&!el.dataset.a){if(Date.now()-noClick<600)return;const s=shelf(el.dataset.s);if(!s)return;const q=el.dataset.it.split(',').map(Number),p={f:q[0],k:q[1],j:q[2]},x=getIt(s,p);if(!x)return;
-  if(arrange===s.id){sel=sel&&sel.f===p.f&&sel.k===p.k&&sel.j===p.j?null:p;render()}
+  if(arrange===s.id){cubSel=null;sel=sel&&sel.f===p.f&&sel.k===p.k&&sel.j===p.j?null:p;render()}
   else if(x.t==='b')detalle(x.id);else{arrange=s.id;sel=p;render()}return}
  if(el.dataset.b){detalle(el.dataset.b);return}
  if(el.dataset.f){filtro=el.dataset.f;render();return}
@@ -1723,9 +1754,12 @@ document.addEventListener('click',async e=>{
  else if(a==='shadd')agregarAEstante(el.dataset.s);
  else if(a==='shsave')top.save();
  else if(a==='shmenu')menuEstante(el.dataset.s);
- else if(a==='decadd')decorPicker(el.dataset.s);
- else if(a==='decpick'){const s=shelf(el.dataset.s);const it={t:'d',k:el.dataset.k};insertIt(s,it);await put('shelves',s);back();render();toast(`${DEC[it.k].n} agregado`)}
- else if(['shset','shlight','shds','shfal','shfh','shfdiv','shfadd','shfdel','shpre'].includes(a))shSet(a,el);
+ else if(a==='decadd'){cubTgt=null;decorPicker(el.dataset.s)}
+ else if(a==='decpick'){const s=shelf(el.dataset.s);const it={t:'d',k:el.dataset.k};if(cubPut(s,it)){await put('shelves',s);back();render();toast(`${DEC[it.k].n} en la repisa`);return}insertIt(s,it);await put('shelves',s);back();render();toast(`${DEC[it.k].n} agregado`)}
+ else if(['shset','shlight','shds','shfal','shfcub','shfh','shfdiv','shfadd','shfdel','shpre'].includes(a))shSet(a,el);
+ else if(a==='cubtap')cubTap(el);
+ else if(['cubout','cubdown','cubl','cubr','cubswap'].includes(a))cubAct(a);
+ else if(a==='cubdone'){cubSel=null;render()}
  else if(['addfloor','adddiv','addgap','mvl','mvr','mvu','mvd','mvstart','mvend','mvstack','mvunstack','view','zm','zp','mvout'].includes(a))shAct(a,el);
  else if(a==='mueble')personalizar(el.dataset.s);
  else if(a==='figgal'||a==='figlibadd')$('#figf').click();
@@ -1734,7 +1768,7 @@ document.addEventListener('click',async e=>{
  else if(a==='figcolmenu')figColMenu(el.dataset.v);
  else if(a==='fignewcol'){const c=await figNewCol();if(c){if(top&&top.fig)top.fig.col=c.id;drawSheet()}}
  else if(a==='figcol'){top.fig.col=el.dataset.v;drawSheet()}
- else if(a==='figplace'){const x=S.figs.items.find(i=>i.id===el.dataset.i);const s=shelf(el.dataset.s);if(x&&s){const h=FIGH.m;insertIt(s,{t:'p',src:x.src,h,w:clamp(Math.round(h*x.ar),16,420)});await put('shelves',s);back();render();toast('Figura puesta en el estante')}}
+ else if(a==='figplace'){const x=S.figs.items.find(i=>i.id===el.dataset.i);const s=shelf(el.dataset.s);if(x&&s){const h=FIGH.m;const it={t:'p',src:x.src,h,w:clamp(Math.round(h*x.ar),16,420)};if(!cubPut(s,it))insertIt(s,it);await put('shelves',s);back();render();toast('Figura puesta en el estante')}}
  else if(a==='crpok')crpOk();
  else if(a==='crprot')crpRot();
  else if(a==='crpauto'){const st=top&&top.crop;if(st&&st.cv)crpAuto(st,.5,.5)}
