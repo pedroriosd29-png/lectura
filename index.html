@@ -586,7 +586,7 @@ body.dragmode{-webkit-user-select:none;user-select:none;cursor:grabbing}
 
 <script>
 {
-const APP_VER='2026.12.14 (23)';
+const APP_VER='2026.12.14 (24)';
 const RND="ui-rounded,'SF Pro Rounded',-apple-system,sans-serif";
 const THEMES={
  auto:{n:'Automático',d:'Claro de día, oscuro de noche'},
@@ -1052,7 +1052,7 @@ function vAjustes(){
  <div class="card"><h3>Madera para estantes nuevos</h3><div class="tg">${MATS.map(k=>`<button data-a="shstyle" data-k="${k}" class="${sty===k?'on':''}">${MATN[k]}</button>`).join('')}</div><p style="margin:10px 0 0;font-size:13px;color:var(--mute)">Cada estante se personaliza aparte desde su botón ··· > Personalizar.</p></div>
  <div class="card"><h3>Respaldo</h3><p style="margin:0 0 12px;color:var(--mute);font-size:14px">Tus datos se guardan solo en este equipo. Exporta un respaldo de vez en cuando y guárdalo en iCloud Drive. Con el mismo archivo pasas tu biblioteca del iPhone al iPad.</p>
  <div class="acts" style="margin-top:0"><button class="btn" id="exp">Exportar respaldo</button><button class="btn alt" id="imp">Importar respaldo</button></div>
- <input type="file" id="impf" accept=".json,application/json" hidden></div>
+ <input type="file" id="impf" accept=".json,application/json" hidden>${(S.pend||[]).length?`<p style="margin:12px 0 0;font-size:14px">Faltan portadas y páginas de ${S.pend.length} libros.</p><button class="btn alt" data-a="completar" style="width:100%;margin-top:8px">Buscarlas ahora</button>`:''}</div>
  <div class="card"><h3>Instalar en el iPhone o iPad</h3><p style="margin:0;font-size:14px">Abre esta página en Safari, toca Compartir y elige "Agregar a inicio". Después ábrela siempre desde el ícono: funciona sin internet. Lo que anotes en Safari y lo que anotes en la app instalada se guardan por separado, así que usa siempre el ícono.</p></div>
  <div class="card"><h3>Datos</h3><div class="row"><span>Libros</span><span>${S.books.length}</span></div><div class="row"><span>Estantes</span><span>${S.shelves.length}</span></div><div class="row"><span>Sesiones de lectura</span><span>${S.sessions.length}</span></div><div class="row"><span>Citas y notas</span><span>${S.notes.length}</span></div><div class="row"><span>Almacenamiento protegido</span><span id="pers">revisando</span></div><div class="row"><span>Versión de la app</span><span>${APP_VER}</span></div>
  <div style="margin-top:14px"><button class="btn warn" id="wipe">Borrar todos los datos</button></div></div>`;
@@ -1682,7 +1682,34 @@ function entregar(file,titulo){
 function bajar(blob,name){try{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},4000)}catch{toast('Este navegador no permitió guardar el archivo')}}
 function exportar(){const data=JSON.stringify({app:'mislecturas',v:3,fecha:new Date().toISOString(),books:S.books,sessions:S.sessions,notes:S.notes,shelves:S.shelves,figs:S.figs,settings:{...S.settings,gkey:undefined}});
  entregar(new File([data],`ex-libris-respaldo-${today()}.json`,{type:'application/json'}),'Respaldo Ex Libris')}
-async function importar(file){let j;try{j=JSON.parse(await file.text());if(j.app!=='mislecturas'||!Array.isArray(j.books))throw 0}catch{toast('Ese archivo no es un respaldo de Ex Libris');return}
+/* lista de libros: agrega libros y estantes de una vez, y después busca portadas y páginas en segundo plano */
+const apKey=a=>norm(String(a||'').split(/[,&]| y /)[0]).split(' ').pop()||'';
+const tiKey=t=>norm(t).replace(/^(el|la|los|las|un|una) /,'');
+async function importarLista(j){const L=(Array.isArray(j.libros)?j.libros:[]).filter(x=>x&&x.t);if(!L.length){toast('La lista no trae libros');return}
+ const find=(t,a)=>S.books.find(b=>tiKey(b.title)===tiKey(t)&&(!b.author||!a||apKey(b.author)===apKey(a)));
+ const seen=new Set(),nuevos=[],ya=[];for(const x of L){const k=tiKey(x.t)+'|'+apKey(x.a);if(seen.has(k))continue;seen.add(k);const b=find(x.t,x.a);if(b)ya.push([x,b]);else nuevos.push(x)}
+ const E=[...new Set(L.map(x=>x.e).filter(Boolean))];const faltan=E.filter(n=>!S.shelves.some(s=>norm(s.name)===norm(n)));
+ const r=await dlg('Agregar libros',`<p style="margin:0">La lista trae ${nuevos.length} libros nuevos${ya.length?` y ${ya.length} que ya tenías (esos no se duplican)`:''}. Van repartidos en ${E.length} estantes${faltan.length?`; se crean ${faltan.length} que no existen: ${esc(faltan.join(', '))}`:''}.</p><div class="f" style="margin-top:12px"><label>Marcar los nuevos como</label><select name="st"><option value="porleer">Por leer</option><option value="leido">Leídos</option></select></div><p style="font-size:13px;color:var(--mute)">Después cada libro se cambia aparte. Las portadas y las páginas se buscan solas con internet, de a uno, y van apareciendo.</p>`,[{t:'Cancelar',cls:'alt',v:0},{t:'Agregar',v:1}]);
+ if(r.v!==1)return;const st=r.vals.st==='leido'?'leido':'porleer';
+ const shOf=async n=>{if(!n)return null;let s=S.shelves.find(x=>norm(x.name)===norm(n));if(s)return s;s=await nuevoEstante(n);const ps=(j.estantes||[]).find(e=>norm(e.n)===norm(n));const pr=ps&&PRESETS.find(p=>p[0]===ps.p);if(pr){const o=pr[1];s.frame=o.frame;s.mat=o.mat;s.wall=o.wall;s.light={...s.light,...o.light}}return s};
+ const tocadas=new Set(),ids=[];let t0=Date.now();
+ for(const x of nuevos){const c=colOf(x.t);const b=normB({id:uid(),title:String(x.t).trim(),author:String(x.a||'').trim(),status:st,tags:x.g?[String(x.g)]:[],serie:x.s||'',serieN:x.n||0,pct:st==='leido'?100:0,addedAt:t0++});b.cover=designURL(hsh(b.title)%6,c,b.title,b.author);b.coverColor=c;S.books.push(b);await put('books',b);ids.push(b.id);const s=await shOf(x.e);if(s){shAdd(s,b.id);tocadas.add(s)}}
+ for(const[x,b]of ya){if(!S.shelves.some(s=>s.bookIds.includes(b.id))){const s=await shOf(x.e);if(s){shAdd(s,b.id);tocadas.add(s)}}}
+ for(const s of tocadas)await put('shelves',s);
+ S.pend=[...new Set([...(S.pend||[]),...ids])];await put('meta',{id:'completar',ids:S.pend});
+ render();toast(`${nuevos.length} libros agregados. Buscando portadas…`);completar()}
+async function completar(){if(completar.on||!(S.pend||[]).length)return;if(navigator.onLine===false){toast('Sin internet: las portadas se buscan cuando vuelvas a tener conexión');return}completar.on=true;let hechos=0;
+ try{while(S.pend.length&&navigator.onLine!==false){const id=S.pend[0];const b=book(id);if(b){try{await completarUno(b)}catch{}}S.pend.shift();hechos++;await put('meta',{id:'completar',ids:S.pend});if(hechos%8===0||!S.pend.length){if(!stack.length)render();toast(S.pend.length?`Portadas: faltan ${S.pend.length}`:'Listo: portadas y páginas completadas')}}}finally{completar.on=false}}
+async function completarUno(b){const q=[b.title,apKey(b.author)].filter(Boolean).join(' ');const safe=f=>f.catch(()=>[]);
+ const L=await Promise.all([safe(srcLib(q,'')),safe(srcGoogle(q,'')),safe(srcApple(q,'')),safe(srcOL(q,''))]);let out=merge(L,q);if(slang()==='es')out=out.filter(r=>!noEs(r));
+ const ws=tiKey(b.title).split(' ').filter(w=>w.length>2);const ak=apKey(b.author);const ok=r=>{const t=norm(r.title);return(ws.length?ws.every(w=>t.includes(w)):t.includes(tiKey(b.title)))&&(!ak||!r.author||norm(r.author).includes(ak))};
+ const M=out.filter(ok);if(!M.length)return;const best=M.find(r=>r.img)||M[0];
+ let C=[];for(const r of M.slice(0,3))C.push(...[r.big,r.img,r.img2].filter(u=>u&&!marcada(u)));if(!C.length&&best.isbn)C.push(`https://covers.openlibrary.org/b/isbn/${best.isbn}-L.jpg?default=false`);
+ for(const u of [...new Set(C)].slice(0,5)){const c=await urlToCover(u);if(c&&!/^https?:/.test(c)){b.cover=c;b.coverColor=await colorOf(c)||b.coverColor;break}}
+ const pg=best.pages||M.find(r=>r.pages)?.pages||await pagesFor(best);if(pg&&!b.pages){b.pages=Math.round(+pg)||0;if(b.status==='leido'&&b.pages){b.page=b.pages;b.pct=0}}
+ for(const[k,f]of[['isbn','isbn'],['pub','pub'],['pubd','pubd'],['desc','desc'],['format','fmt']])if(!b[k]&&best[f])b[k]=best[f];
+ Object.assign(b,normB(b));await put('books',b)}
+async function importar(file){let j;try{j=JSON.parse(await file.text());if(j.app==='exlibris-lista'){await importarLista(j);return}if(j.app!=='mislecturas'||!Array.isArray(j.books))throw 0}catch{toast('Ese archivo no es un respaldo de Ex Libris');return}
  const r=await dlg('Importar respaldo',`<p style="margin:0">El archivo trae ${j.books.length} libros, ${(j.shelves||[]).length} estantes, ${(j.sessions||[]).length} sesiones y ${(j.notes||[]).length} citas o notas.</p><p>"Combinar" suma lo que falta y actualiza lo repetido. "Reemplazar" borra lo que hay en este equipo.</p>`,[{t:'Cancelar',cls:'alt',v:0},{t:'Reemplazar',cls:'warn',v:2},{t:'Combinar',v:1}]);
  if(!r.v)return;
  if(r.v===2){for(const s of['books','sessions','notes','shelves'])await clearS(s);S.books=[];S.sessions=[];S.notes=[];S.shelves=[]}
@@ -1768,6 +1795,7 @@ document.addEventListener('click',async e=>{
  else if(a==='sprot'){await rotateSpine(top.f);drawSheet()}
  else if(a==='tgshelf'){syncForm();const f=formFn(),L=new Set(f.tmp().shelves);L.has(el.dataset.s)?L.delete(el.dataset.s):L.add(el.dataset.s);f.set({shelves:[...L]});drawSheet()}
  else if(a==='newshelfform'){syncForm();const s=await nuevoEstante();if(s){const f=formFn();f.set({shelves:[...f.tmp().shelves,s.id]});drawSheet()}}
+ else if(a==='completar'){toast('Buscando portadas…');completar()}
  else if(a==='newshelf'){const s=await nuevoEstante(el.dataset.n);if(s){render();toast(`Estante "${s.name}" creado`)}}
  else if(a==='shadd')agregarAEstante(el.dataset.s);
  else if(a==='shsave')top.save();
@@ -1853,12 +1881,13 @@ $('#pill').onclick=()=>{const t=getT();if(t)timer(t.bookId)};
 
 /* arranque */
 (async()=>{
- try{db=await idbOpen();const[b,s,n,sh,m]=await Promise.all(['books','sessions','notes','shelves','meta'].map(all));S.books=b;S.sessions=s;S.notes=n;S.shelves=sh;const st=(m||[]).find(x=>x.id==='settings');if(st)S.settings={...S.settings,...st};S.figs=normFigs((m||[]).find(x=>x.id==='figs'))}
+ try{db=await idbOpen();const[b,s,n,sh,m]=await Promise.all(['books','sessions','notes','shelves','meta'].map(all));S.books=b;S.sessions=s;S.notes=n;S.shelves=sh;const st=(m||[]).find(x=>x.id==='settings');if(st)S.settings={...S.settings,...st};S.figs=normFigs((m||[]).find(x=>x.id==='figs'));S.pend=(((m||[]).find(x=>x.id==='completar')||{}).ids||[]).map(String)}
  catch{db=null;const b=$('#banner');b.style.display='block';b.textContent='Este navegador no deja guardar datos aquí. Lo que agregues se perderá al cerrar.'}
  applyTheme(S.settings.theme||'auto');
  S.books=(S.books||[]).map(normB);S.sessions=(S.sessions||[]).map(normS);S.notes=(S.notes||[]).map(normN);S.shelves=(S.shelves||[]).map(normSh);
  render();
  for(const b of S.books)if(b.cover&&!b.coverColor){colorOf(b.cover).then(c=>{if(c){b.coverColor=c;put('books',b)}})}
+ if((S.pend||[]).length)setTimeout(completar,5000);
  try{navigator.storage?.persist?.()}catch{}
  try{if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost')){
   const had=!!navigator.serviceWorker.controller;
