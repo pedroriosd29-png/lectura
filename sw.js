@@ -1,4 +1,4 @@
-const V='mislecturas-v19';
+const V='mislecturas-v20';
 const ML='mislecturas-ml-1';
 const SHELL=['./','index.html','decor.js','manifest.webmanifest','icon-180.png','icon-192.png','icon-512.png'];
 const IMG='mislecturas-portadas';
