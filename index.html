@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Ex Libris">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="apple-touch-icon" href="icon-180.png?v=2">
 <link rel="icon" href="icon-192.png">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Cinzel:wght@700&family=Cormorant+Garamond:wght@700&family=Dancing+Script:wght@700&family=Montserrat:wght@700&family=Oswald:wght@600&family=Playfair+Display:wght@700&family=Press+Start+2P&family=Uncial+Antiqua&display=swap" media="print" onload="this.media='all'">
@@ -575,7 +575,7 @@ body.dragmode{-webkit-user-select:none;user-select:none;cursor:grabbing}
 
 <script>
 {
-const APP_VER='2026.12.14 (11)';
+const APP_VER='2026.12.14 (12)';
 const RND="ui-rounded,'SF Pro Rounded',-apple-system,sans-serif";
 const THEMES={
  auto:{n:'Automático',d:'Claro de día, oscuro de noche'},
@@ -1536,7 +1536,8 @@ async function figura(file,sid){const st={sid,cv:null,cut:null,msg:'Abriendo la 
  const fn=()=>`<div class="shead"><button data-a="back">‹ Volver</button><b>Tu figura</b><span style="width:60px"></span></div><div class="sbody">
  <p class="hint" id="figm" style="margin:8px 2px">${esc(st.msg)}</p>
  <div class="figw"><div class="crp" id="figb"><canvas id="figc"></canvas></div></div>
- <p class="hint" style="margin:10px 2px 0">Si tomó otra cosa, toca la figura en la foto.</p>
+ <label style="margin-top:10px">Al tocar la foto</label><div class="tg">${[['nuevo','Elegir otra figura'],['sumar','Sumar parte'],['restar','Quitar parte']].map(([k,n])=>`<button data-a="figmode" data-v="${k}" class="${(st.mode||'nuevo')===k?'on':''}">${n}</button>`).join('')}</div>
+ <div class="acts"><button class="btn alt" data-a="figbg">Quitar fondo</button><button class="btn alt" data-a="figreset">Empezar de nuevo</button></div>
  <div class="card"><h3>Así se verá</h3><div class="figpv" id="figpv">${figPv(st)}</div>
  ${st.sid?`<label>Tamaño en el estante</label><div class="tg">${[['s','Chica'],['m','Mediana'],['l','Grande']].map(([k,n])=>`<button data-a="figsz" data-v="${k}" class="${st.size===k?'on':''}">${n}</button>`).join('')}</div>`:''}</div>
  <div class="card"><h3>Guardar en mis figuras</h3><label for="fignm">Nombre</label><input id="fignm" value="${esc(st.name||'')}" placeholder="Por ejemplo: Goku, Mandaloriano, Gundam RX-78" autocomplete="off">
@@ -1544,23 +1545,45 @@ async function figura(file,sid){const st={sid,cv:null,cut:null,msg:'Abriendo la 
  <div class="acts"><button class="btn alt" data-a="figfull">Usar la foto completa</button><button class="btn" data-a="figok" ${st.cut?'':'disabled'}>${st.sid?'Poner en el estante':'Guardar figura'}</button></div><div style="height:20px"></div></div>`;
  fn.fig=st;fn.after=()=>figDraw(st);sheet(fn);
  try{st.cv=await fileCanvas(file,1000)}catch{toast('No pude abrir esa imagen');back();return}
- figDraw(st);figAuto(st,.5,.5)}
+ figDraw(st);if(!figFondo(st)){st.mode='nuevo';await figAuto(st,.5,.5);st.mode='sumar'}drawSheet()}
 const FIGH={s:80,m:120,l:165};
 function figPv(st){if(!st.cut)return '<span class="hint">Aquí aparece la figura recortada.</span>';const h=FIGH[st.size];return `<img src="${st.cut.src}" alt="" style="height:${h}px;width:${Math.round(h*st.cut.ar)}px">`}
 function figMsg(st,m){st.msg=m;const e=$('#figm');if(e)e.textContent=m}
 function figDraw(st){const c=$('#figc'),box=$('#figb');if(!c||!st.cv)return;const W=st.cv.width,H=st.cv.height,cw=box.clientWidth||340,mh=Math.max(240,innerHeight*.45),sc=Math.min(cw/W,mh/H);st.sc=sc;const dw=Math.round(W*sc),dh=Math.round(H*sc),dpr=Math.min(2,devicePixelRatio||1);
  c.width=dw*dpr;c.height=dh*dpr;c.style.width=dw+'px';c.style.height=dh+'px';box.style.height=dh+'px';const x=c.getContext('2d');x.drawImage(st.cv,0,0,c.width,c.height);
- if(st.mask){x.fillStyle='#000a';const m=st.mask;const t=document.createElement('canvas');t.width=m.gw;t.height=m.gh;const tx=t.getContext('2d');const id=tx.createImageData(m.gw,m.gh);for(let i=0;i<m.gw*m.gh;i++){id.data[i*4+3]=m.comp[i]?0:150}tx.putImageData(id,0,0);x.imageSmoothingEnabled=true;x.drawImage(t,0,0,c.width,c.height)}
+ if(st.mask){const m=st.mask;const t=document.createElement('canvas');t.width=m.w;t.height=m.h;const tx=t.getContext('2d');const id=tx.createImageData(m.w,m.h);for(let i=0;i<m.w*m.h;i++){id.data[i*4+3]=Math.round(160*(1-m.a[i]))}tx.putImageData(id,0,0);x.imageSmoothingEnabled=true;x.drawImage(t,0,0,c.width,c.height)}
  const pv=$('#figpv');if(pv)pv.innerHTML=figPv(st);const ok=document.querySelector('[data-a=figok]');if(ok)ok.disabled=!st.cut}
-async function figAuto(st,px,py){figMsg(st,MLMSG);
- try{const m=await segAt(st.cv,px,py);if(!m.comp){figMsg(st,'No encontré una figura ahí. Toca la figura en la foto.');st.mask=null;st.cut=null}else{st.mask=m;st.cut=figCut(st.cv,m);figMsg(st,'Listo. Si quedó bien, toca Poner en el estante.')}}
- catch{st.mask=null;st.cut=null;figMsg(st,'No pude cargar el detector (la primera vez necesita internet). Puedes usar la foto completa.')}
- figDraw(st)}
-function figCut(cv,m){const{w,h,conf,fg,comp,gw,gh,sf}=m;const W=cv.width,H=cv.height;const src=cv.getContext('2d').getImageData(0,0,W,H);const d=src.data;let x0=W,y0=H,x1=0,y1=0;
- for(let y=0;y<H;y++)for(let x=0;x<W;x++){const mx=Math.min(w-1,Math.floor(x*w/W)),my=Math.min(h-1,Math.floor(y*h/H));const gi=Math.min(gh-1,Math.floor(my/sf))*gw+Math.min(gw-1,Math.floor(mx/sf));
-  let a=comp[gi]||nearComp(m,gi)?(conf?clamp((conf[my*w+mx]-.32)/.36,0,1):fg[my*w+mx]):0;const i=(y*W+x)*4;d[i+3]=Math.round(a*255);if(a>.1){if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y}}
+// máscara común: {w,h,a} con a = cuánto es figura (0 a 1) en cada punto
+function toAlpha(m){const{w,h,conf,fg,comp,gw,gh,sf}=m;const a=new Float32Array(w*h);for(let y=0;y<h;y++)for(let x=0;x<w;x++){const i=y*w+x,gi=Math.min(gh-1,Math.floor(y/sf))*gw+Math.min(gw-1,Math.floor(x/sf));a[i]=comp[gi]||nearComp(m,gi)?(conf?clamp((conf[i]-.32)/.36,0,1):fg[i]):0}return{w,h,a}}
+function mixAlpha(A,B,op){if(!A)return op==='sub'?null:B;const o=new Float32Array(A.a);for(let y=0;y<A.h;y++)for(let x=0;x<A.w;x++){const v=B.a[Math.min(B.h-1,Math.floor(y*B.h/A.h))*B.w+Math.min(B.w-1,Math.floor(x*B.w/A.w))],i=y*A.w+x;o[i]=op==='sub'?Math.min(o[i],1-v):Math.max(o[i],v)}return{w:A.w,h:A.h,a:o}}
+const hasFig=M=>{if(!M)return false;let n=0;for(const v of M.a)if(v>.5&&++n>40)return true;return false};
+// fondo liso (foto de producto, mesa, pared, papel): se reconoce el color del borde y se quita todo lo que se le parece y toca el borde
+function fondoLiso(cv){const S=Math.min(1,420/Math.max(cv.width,cv.height)),w=Math.max(8,Math.round(cv.width*S)),h=Math.max(8,Math.round(cv.height*S));const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(cv,0,0,w,h);const d=x.getImageData(0,0,w,h).data,N=w*h;
+ const R=new Float32Array(N),G=new Float32Array(N),B=new Float32Array(N);for(let i=0;i<N;i++){R[i]=d[i*4];G[i]=d[i*4+1];B[i]=d[i*4+2]}
+ const b=Math.max(2,Math.round(Math.min(w,h)*.03)),border=[];for(let y=0;y<h;y++)for(let xx=0;xx<w;xx++)if(xx<b||y<b||xx>=w-b||y>=h-b)border.push(y*w+xx);
+ const med=k=>{const v=border.map(i=>k[i]).sort((p,q)=>p-q);return v[v.length>>1]};const mr=med(R),mg=med(G),mb=med(B);
+ const dm=i=>Math.hypot(R[i]-mr,G[i]-mg,B[i]-mb),dd=(i,j)=>Math.hypot(R[i]-R[j],G[i]-G[j],B[i]-B[j]);
+ const bd=border.map(dm).sort((p,q)=>p-q),T0=bd[Math.floor(bd.length*.85)];if(T0>48)return null;const T=Math.max(16,T0*1.7+8);
+ const bg=new Uint8Array(N),q=[];for(const i of border)if(dm(i)<T*1.4){bg[i]=1;q.push(i)}
+ while(q.length){const i=q.pop(),X=i%w,Y=(i-X)/w;for(const[dx,dy]of[[1,0],[-1,0],[0,1],[0,-1]]){const nx=X+dx,ny=Y+dy;if(nx<0||ny<0||nx>=w||ny>=h)continue;const j=ny*w+nx;if(bg[j])continue;const e=dm(j);if(e<T||(dd(i,j)<4.5&&e<T*1.7)){bg[j]=1;q.push(j)}}}
+ // huecos encerrados del color del fondo (entre brazo y cuerpo, por ejemplo)
+ const lab=new Int32Array(N).fill(-1);const comps=(test,cb)=>{let id=0;for(let i=0;i<N;i++){if(lab[i]>=0||!test(i))continue;const L=[i];lab[i]=id;for(let k=0;k<L.length;k++){const p=L[k],X=p%w,Y=(p-X)/w;for(const[dx,dy]of[[1,0],[-1,0],[0,1],[0,-1]]){const nx=X+dx,ny=Y+dy;if(nx<0||ny<0||nx>=w||ny>=h)continue;const j=ny*w+nx;if(lab[j]<0&&test(j)){lab[j]=id;L.push(j)}}}cb(L);id++}};
+ comps(i=>!bg[i]&&dm(i)<T*.8,L=>{if(L.length>N*.0015)for(const p of L)bg[p]=1});
+ lab.fill(-1);const parts=[];comps(i=>!bg[i],L=>parts.push(L));if(!parts.length)return null;const big=Math.max(...parts.map(L=>L.length));
+ const fg=new Uint8Array(N);let area=0;for(const L of parts)if(L.length>=Math.max(30,big*.02)){for(const p of L)fg[p]=1;area+=L.length}
+ if(area<N*.02||area>N*.93)return null;
+ const a=new Float32Array(N);for(let y=0;y<h;y++)for(let xx=0;xx<w;xx++){let s2=0,n=0;for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){const X=xx+dx,Y=y+dy;if(X>=0&&Y>=0&&X<w&&Y<h){s2+=fg[Y*w+X];n++}}a[y*w+xx]=fg[y*w+xx]?Math.max(.55,s2/n):s2/n*.6}
+ return{w,h,a}}
+function figSet(st,M,msg){st.mask=hasFig(M)?M:null;st.cut=st.mask?figCut(st.cv,st.mask):null;figMsg(st,st.cut?msg:'No quedó ninguna figura. Toca la figura en la foto o usa Quitar fondo.');figDraw(st)}
+async function figAuto(st,px,py){const mode=st.mode||'nuevo';figMsg(st,MLMSG);
+ try{const m=await segAt(st.cv,px,py);if(!m.comp){figMsg(st,'No encontré nada ahí. Toca justo sobre la figura.');return}const A=toAlpha(m);
+  const M=mode==='nuevo'?A:mixAlpha(st.mask,A,mode==='restar'?'sub':'add');figSet(st,M,mode==='restar'?'Listo, quité esa parte. Puedes seguir tocando.':'Listo. Si falta una parte (cabeza, brazo, arma), elige Sumar y tócala.')}
+ catch{figMsg(st,'No pude cargar el detector (la primera vez necesita internet). Prueba con Quitar fondo o usa la foto completa.')}}
+function figFondo(st){const M=fondoLiso(st.cv);if(M){st.mode='sumar';figSet(st,M,'Quité el fondo. Si falta algo, elige Sumar y toca esa parte; si sobra, elige Restar.');return true}figMsg(st,'El fondo no es liso, así que toca la figura en la foto.');return false}
+function figCut(cv,M){const W=cv.width,H=cv.height;const src=cv.getContext('2d').getImageData(0,0,W,H);const d=src.data;let x0=W,y0=H,x1=0,y1=0;
+ for(let y=0;y<H;y++){const my=Math.min(M.h-1,Math.floor(y*M.h/H))*M.w;for(let x=0;x<W;x++){const a=M.a[my+Math.min(M.w-1,Math.floor(x*M.w/W))];const i=(y*W+x)*4;d[i+3]=Math.round(a*d[i+3]);if(a>.1){if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y}}}
  if(x1<=x0||y1<=y0)return null;const c=document.createElement('canvas');c.width=W;c.height=H;c.getContext('2d').putImageData(src,0,0);
- const pad=3;x0=Math.max(0,x0-pad);y0=Math.max(0,y0-pad);x1=Math.min(W-1,x1+pad);y1=Math.min(H-1,y1+pad);const cw=x1-x0+1,ch=y1-y0+1,r=Math.min(1,420/Math.max(cw,ch));
+ const pad=3;x0=Math.max(0,x0-pad);y0=Math.max(0,y0-pad);x1=Math.min(W-1,x1+pad);y1=Math.min(H-1,y1+pad);const cw=x1-x0+1,ch=y1-y0+1,r=Math.min(1,600/Math.max(cw,ch));
  const o=document.createElement('canvas');o.width=Math.round(cw*r);o.height=Math.round(ch*r);o.getContext('2d').drawImage(c,x0,y0,cw,ch,0,0,o.width,o.height);return{src:o.toDataURL('image/png'),ar:o.width/o.height}}
 function nearComp(m,gi){const{gw,gh,comp}=m;const x=gi%gw,y=(gi-x)/gw;for(const[dx,dy]of[[1,0],[-1,0],[0,1],[0,-1]]){const X=x+dx,Y=y+dy;if(X>=0&&Y>=0&&X<gw&&Y<gh&&comp[Y*gw+X])return true}return false}
 document.addEventListener('click',e=>{const c=e.target.closest('#figc');if(!c)return;const top=stack[stack.length-1];const st=top&&top.fig;if(!st||!st.cv)return;const r=c.getBoundingClientRect();figAuto(st,(e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height)});
@@ -1690,6 +1713,9 @@ document.addEventListener('click',async e=>{
  else if(a==='crprot')crpRot();
  else if(a==='crpauto'){const st=top&&top.crop;if(st&&st.cv)crpAuto(st,.5,.5)}
  else if(a==='figsz'){top.fig.size=el.dataset.v;drawSheet()}
+ else if(a==='figmode'){top.fig.mode=el.dataset.v;drawSheet()}
+ else if(a==='figbg'){figFondo(top.fig);drawSheet()}
+ else if(a==='figreset'){const st=top.fig;st.mask=null;st.cut=null;st.mode='nuevo';figMsg(st,'Toca la figura en la foto.');drawSheet()}
  else if(a==='figok')figPut(false);
  else if(a==='figfull')figPut(true);
  else if(a==='figcam')$('#figcamf').click();
