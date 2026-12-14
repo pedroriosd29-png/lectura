@@ -110,9 +110,18 @@ export default {
       const hit = await cache.match(key);
       if (hit) return new Response(hit.body, { headers: { ...CORS, 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'public, max-age=3600' } });
       const e = encodeURIComponent(q);
-      const [a, b] = await Promise.allSettled([get(AG(e)).then(agapea), get(TTL(e)).then(ttl)]);
-      const la = a.value || [], lb = b.value || [];
-      const list = [...la.slice(0, 15), ...lb.slice(0, 15)];
+      // Agapea cambia el orden en cada búsqueda, así que se piden dos páginas para no perder ediciones.
+      // Con un ISBN las dos librerías saltan a la ficha y basta con la primera página.
+      const isbn = /^(97[89])?\d{9}[\dXx]$/.test(q.replace(/[-\s]/g, ''));
+      const pags = isbn ? [1] : [1, 2];
+      const r = await Promise.allSettled([
+        ...pags.map(p => get(AG(e) + (p > 1 ? '&p=' + p : '')).then(agapea)),
+        ...pags.map(p => get(TTL(e) + (p > 1 ? '&page=' + p : '')).then(ttl))
+      ]);
+      const unicos = L => { const vistos = new Set(); return L.filter(x => { const k = x.isbn || x.title + '|' + x.author; if (vistos.has(k)) return false; vistos.add(k); return true; }); };
+      const la = unicos(r.slice(0, pags.length).flatMap(x => x.value || []));
+      const lb = unicos(r.slice(pags.length).flatMap(x => x.value || []));
+      const list = [...la.slice(0, 40), ...lb.slice(0, 24)];
       const res = json({ q, fuentes: { agapea: la.length, todostuslibros: lb.length }, libros: list }, list.length > 0);
       // Solo se guarda en caché una búsqueda con resultados, para no repetir una respuesta vacía.
       if (list.length) ctx.waitUntil(cache.put(key, res.clone()));
