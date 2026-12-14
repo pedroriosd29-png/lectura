@@ -1,4 +1,4 @@
-const V='mislecturas-v4';
+const V='mislecturas-v5';
 const SHELL=['./','index.html','manifest.webmanifest','icon-180.png','icon-192.png','icon-512.png'];
 const IMG='mislecturas-portadas';
 self.addEventListener('install',e=>{e.waitUntil(caches.open(V).then(c=>c.addAll(SHELL)).then(()=>self.skipWaiting()))});
