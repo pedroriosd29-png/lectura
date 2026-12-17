@@ -586,7 +586,7 @@ body.dragmode{-webkit-user-select:none;user-select:none;cursor:grabbing}
 
 <script>
 {
-const APP_VER='2026.12.17 (25)';
+const APP_VER='2026.12.17 (26)';
 const RND="ui-rounded,'SF Pro Rounded',-apple-system,sans-serif";
 const THEMES={
  auto:{n:'Automático',d:'Claro de día, oscuro de noche'},
@@ -655,10 +655,16 @@ function op(store,mode,fn){if(!db)return Promise.resolve();return new Promise((r
 const put=(s,o)=>{if(s==='books'||s==='sessions')wSync();return op(s,'readwrite',x=>x.put(o)).catch(e=>toast('No se pudo guardar: '+e))};
 const del=(s,id)=>{if(s==='books'||s==='sessions')wSync();return op(s,'readwrite',x=>x.delete(id))};
 /* widget de lectura: manda los libros en curso al Worker del usuario para que el widget de Claude los muestre */
-function wPayload(){const L=S.books.filter(b=>b.status==='leyendo').sort((a,b)=>lastRead(b.id)-lastRead(a.id)||b.addedAt-a.addedAt).slice(0,12).map(b=>{const lr=lastRead(b.id);return{id:String(b.id).slice(0,40),t:String(b.title).slice(0,120),a:String(b.author||'').slice(0,80),pg:b.pages?Math.min(Math.max(0,+b.page||0),b.pages):0,tot:b.pages||0,pct:pct(b),u:lr?ymd(new Date(lr)):''}});return{at:new Date().toISOString(),libros:L}}
+/* la portada del libro en curso va al widget como miniatura JPEG de 240 px de ancho */
+const wThumbs=new Map();
+function wHash(s){let h1=0xdeadbeef,h2=0x41c6ce57;for(let i=0;i<s.length;i++){const c=s.charCodeAt(i);h1=Math.imul(h1^c,2654435761);h2=Math.imul(h2^c,1597334677)}h1=Math.imul(h1^(h1>>>16),2246822507)^Math.imul(h2^(h2>>>13),3266489909);h2=Math.imul(h2^(h2>>>16),2246822507)^Math.imul(h1^(h1>>>13),3266489909);return(4294967296*(2097151&h2)+(h1>>>0)).toString(36)}
+async function wThumb(b){if(!b||!b.cover)return null;const k=wThumbs.get(b.id);if(k&&k.src===b.cover)return k;try{const im=await loadImg(b.cover,!/^data:/.test(b.cover));const d=toJpeg(im,240,.8);const o={src:b.cover,data:d.slice(d.indexOf(',')+1),ch:wHash(d)};wThumbs.set(b.id,o);return o}catch{return null}}
+function wPayload(){const L=S.books.filter(b=>b.status==='leyendo').sort((a,b)=>lastRead(b.id)-lastRead(a.id)||b.addedAt-a.addedAt).slice(0,12).map(b=>{const lr=lastRead(b.id);return{id:String(b.id).slice(0,40),t:String(b.title).slice(0,120),a:String(b.author||'').slice(0,80),pg:b.pages?Math.min(Math.max(0,+b.page||0),b.pages):0,tot:b.pages||0,pct:pct(b),u:lr?ymd(new Date(lr)):'',cc:/^#[0-9a-f]{6}$/i.test(b.coverColor||'')?b.coverColor:''}});return{at:new Date().toISOString(),libros:L}}
 function wSync(){if(!S.settings.wsync||!(S.settings.proxy||'').trim())return;clearTimeout(wSync.h);wSync.h=setTimeout(()=>wSend().catch(()=>{}),2500)}
 async function wSend(){const px=(S.settings.proxy||'').trim();if(!px)throw new Error('sin buscador');if(!S.settings.wkey){S.settings.wkey=crypto.randomUUID?crypto.randomUUID():Array.from(crypto.getRandomValues(new Uint8Array(18)),x=>x.toString(16).padStart(2,'0')).join('');await op('meta','readwrite',x=>x.put(S.settings))}
- const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),15000);try{const r=await fetch(px+'/lectura',{method:'POST',headers:{'Content-Type':'application/json','X-Clave':S.settings.wkey},body:JSON.stringify(wPayload()),signal:ac.signal});let j={};try{j=await r.json()}catch{}return{status:r.status,j}}finally{clearTimeout(tm)}}
+ const p=wPayload(),first=p.libros[0],th=first?await wThumb(S.books.find(b=>String(b.id).slice(0,40)===first.id)):null;if(th)first.ch=th.ch;
+ const post=async body=>{const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),20000);try{const r=await fetch(px+'/lectura',{method:'POST',headers:{'Content-Type':'application/json','X-Clave':S.settings.wkey},body:JSON.stringify(body),signal:ac.signal});let j={};try{j=await r.json()}catch{}return{status:r.status,j}}finally{clearTimeout(tm)}};
+ let r=await post(p);if(r.status===200&&r.j.portada&&th)r=await post({...p,cov:{id:first.id,ch:th.ch,data:th.data}});return r}
 const all=s=>op(s,'readonly',x=>x.getAll());
 const clearS=s=>op(s,'readwrite',x=>x.clear());
 

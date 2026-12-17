@@ -4,6 +4,7 @@
 // /diag?q=texto revisa qué responde cada librería.
 // /img?u=URL devuelve una portada de esas librerías con permiso para que la app la guarde.
 // /lectura guarda (POST desde la app) y entrega (GET para el widget de Claude) los libros en curso.
+// /portada?id=ID&v=HUELLA entrega la miniatura de la portada del libro en curso.
 // Necesita un espacio Workers KV enlazado con el nombre de variable EXLIBRIS. El primer equipo que envía queda enlazado por su clave.
 const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'GET,POST,OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type,X-Clave' };
 const UA = { 'User-Agent': 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1', 'Accept-Language': 'es-ES,es;q=0.9' };
@@ -94,16 +95,34 @@ async function lectura(req, kv) {
   const h = await sha(clave), guardada = await kv.get('clave');
   if (guardada && guardada !== h) return json({ error: 'Otro equipo ya está enlazado' }, false, 403);
   const body = await req.text();
-  if (body.length > 20000) return json({ error: 'Demasiado grande' }, false, 413);
+  if (body.length > 300000) return json({ error: 'Demasiado grande' }, false, 413);
   let j; try { j = JSON.parse(body); } catch { return json({ error: 'JSON inválido' }, false, 400); }
   const libros = (Array.isArray(j.libros) ? j.libros : []).slice(0, 12).map(b => {
     const tot = Math.max(0, Math.round(+b.tot || 0));
-    return { id: limpia(b.id, 40), t: limpia(b.t, 120), a: limpia(b.a, 80), pg: Math.min(tot || 1e6, Math.max(0, Math.round(+b.pg || 0))), tot, pct: Math.min(100, Math.max(0, Math.round(+b.pct || 0))), u: /^\d{4}-\d{2}-\d{2}$/.test(b.u) ? b.u : '' };
+    return { id: limpia(b.id, 40), t: limpia(b.t, 120), a: limpia(b.a, 80), pg: Math.min(tot || 1e6, Math.max(0, Math.round(+b.pg || 0))), tot, pct: Math.min(100, Math.max(0, Math.round(+b.pct || 0))), u: /^\d{4}-\d{2}-\d{2}$/.test(b.u) ? b.u : '', ch: /^[0-9a-z]{1,16}$/.test(b.ch) ? b.ch : '', cc: /^#[0-9a-f]{6}$/i.test(b.cc) ? b.cc : '' };
   }).filter(b => b.t);
-  const out = { at: new Date().toISOString(), libros };
   if (!guardada) await kv.put('clave', h);
+  // La portada del primer libro llega en un segundo envío, solo cuando el buscador no tiene esa misma versión.
+  const first = libros[0], cov = j.cov;
+  let portada = false;
+  if (first && first.ch) {
+    if (cov && cov.id === first.id && cov.ch === first.ch && typeof cov.data === 'string' && cov.data.length < 280000 && /^[A-Za-z0-9+/=]+$/.test(cov.data)) {
+      const bytes = Uint8Array.from(atob(cov.data), c => c.charCodeAt(0));
+      if (bytes[0] === 0xff && bytes[1] === 0xd8) await kv.put('cov:' + first.id, bytes, { metadata: { ch: first.ch } });
+      else first.ch = '';
+    } else {
+      const m = await kv.getWithMetadata('cov:' + first.id, 'stream');
+      if (!m.metadata || m.metadata.ch !== first.ch) { portada = true; first.ch = m.metadata && m.metadata.ch ? m.metadata.ch : ''; }
+    }
+  }
+  // Las portadas de libros que salieron de la lista se borran.
+  const antes = JSON.parse((await kv.get('lectura')) || '{"libros":[]}');
+  const ahora = new Set(libros.map(b => b.id));
+  for (const b of antes.libros || []) if (b.ch && !ahora.has(b.id)) await kv.delete('cov:' + b.id);
+  for (const b of libros.slice(1)) b.ch = (antes.libros || []).find(x => x.id === b.id)?.ch || '';
+  const out = { at: new Date().toISOString(), libros };
   await kv.put('lectura', JSON.stringify(out));
-  return json({ ok: true, libros: libros.length }, false);
+  return json({ ok: true, libros: libros.length, portada }, false);
 }
 const AG = e => 'https://www.agapea.com/buscar/buscador.php?texto=' + e;
 const TTL = e => 'https://www.todostuslibros.com/busquedas?keyword=' + e;
@@ -122,6 +141,13 @@ export default {
     const u = new URL(req.url);
     if (req.method === 'OPTIONS') return new Response(null, { headers: CORS });
     if (u.pathname === '/lectura') return lectura(req, env && env.EXLIBRIS);
+    if (u.pathname === '/portada') {
+      const kv = env && env.EXLIBRIS, id = (u.searchParams.get('id') || '').slice(0, 40);
+      const b = kv && id ? await kv.get('cov:' + id, 'arrayBuffer') : null;
+      if (b) return new Response(b, { headers: { ...CORS, 'Content-Type': 'image/jpeg', 'Cache-Control': 'public, max-age=86400' } });
+      // Sin portada guardada responde un punto transparente, para que el widget no falle.
+      return new Response(Uint8Array.from(atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII='), c => c.charCodeAt(0)), { headers: { ...CORS, 'Content-Type': 'image/png', 'Cache-Control': 'no-store' } });
+    }
     if (u.pathname === '/img') {
       const t = u.searchParams.get('u') || '';
       if (!IMG_OK.test(t)) return new Response('Imagen no permitida', { status: 400, headers: CORS });
