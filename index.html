@@ -586,7 +586,7 @@ body.dragmode{-webkit-user-select:none;user-select:none;cursor:grabbing}
 
 <script>
 {
-const APP_VER='2026.12.14 (24)';
+const APP_VER='2026.12.17 (25)';
 const RND="ui-rounded,'SF Pro Rounded',-apple-system,sans-serif";
 const THEMES={
  auto:{n:'Automático',d:'Claro de día, oscuro de noche'},
@@ -652,8 +652,13 @@ let db=null;
 
 function idbOpen(){return new Promise((res,rej)=>{const r=indexedDB.open('mislecturas',2);r.onupgradeneeded=()=>{const d=r.result;for(const n of['books','sessions','notes','meta','shelves'])if(!d.objectStoreNames.contains(n))d.createObjectStore(n,{keyPath:'id'})};r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);r.onblocked=()=>toast('Cierra otras ventanas de la app para actualizarla')})}
 function op(store,mode,fn){if(!db)return Promise.resolve();return new Promise((res,rej)=>{const t=db.transaction(store,mode);const q=fn(t.objectStore(store));t.oncomplete=()=>res(q&&q.result);t.onerror=()=>rej(t.error);t.onabort=()=>rej(t.error)})}
-const put=(s,o)=>op(s,'readwrite',x=>x.put(o)).catch(e=>toast('No se pudo guardar: '+e));
-const del=(s,id)=>op(s,'readwrite',x=>x.delete(id));
+const put=(s,o)=>{if(s==='books'||s==='sessions')wSync();return op(s,'readwrite',x=>x.put(o)).catch(e=>toast('No se pudo guardar: '+e))};
+const del=(s,id)=>{if(s==='books'||s==='sessions')wSync();return op(s,'readwrite',x=>x.delete(id))};
+/* widget de lectura: manda los libros en curso al Worker del usuario para que el widget de Claude los muestre */
+function wPayload(){const L=S.books.filter(b=>b.status==='leyendo').sort((a,b)=>lastRead(b.id)-lastRead(a.id)||b.addedAt-a.addedAt).slice(0,12).map(b=>{const lr=lastRead(b.id);return{id:String(b.id).slice(0,40),t:String(b.title).slice(0,120),a:String(b.author||'').slice(0,80),pg:b.pages?Math.min(Math.max(0,+b.page||0),b.pages):0,tot:b.pages||0,pct:pct(b),u:lr?ymd(new Date(lr)):''}});return{at:new Date().toISOString(),libros:L}}
+function wSync(){if(!S.settings.wsync||!(S.settings.proxy||'').trim())return;clearTimeout(wSync.h);wSync.h=setTimeout(()=>wSend().catch(()=>{}),2500)}
+async function wSend(){const px=(S.settings.proxy||'').trim();if(!px)throw new Error('sin buscador');if(!S.settings.wkey){S.settings.wkey=crypto.randomUUID?crypto.randomUUID():Array.from(crypto.getRandomValues(new Uint8Array(18)),x=>x.toString(16).padStart(2,'0')).join('');await op('meta','readwrite',x=>x.put(S.settings))}
+ const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),15000);try{const r=await fetch(px+'/lectura',{method:'POST',headers:{'Content-Type':'application/json','X-Clave':S.settings.wkey},body:JSON.stringify(wPayload()),signal:ac.signal});let j={};try{j=await r.json()}catch{}return{status:r.status,j}}finally{clearTimeout(tm)}}
 const all=s=>op(s,'readonly',x=>x.getAll());
 const clearS=s=>op(s,'readwrite',x=>x.clear());
 
@@ -1049,6 +1054,9 @@ function vAjustes(){
  <div class="acts" style="grid-template-columns:1fr"><button class="btn alt" id="copyWk">Copiar código del buscador</button></div>
  <label for="px">Dirección de tu buscador</label><input id="px" value="${esc(S.settings.proxy||'')}" placeholder="Pega aquí la dirección .workers.dev" autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="url">
  <div class="acts"><button class="btn" id="savePx">Guardar</button><button class="btn alt" id="testPx">Probar</button></div><p id="pxres" style="margin:10px 0 0;font-size:14px"></p></div>
+ <div class="card f"><h3>Widget de lectura</h3><p style="margin:0;color:var(--mute);font-size:14px">Manda los libros que estás leyendo a tu buscador de Cloudflare para que el widget de Claude en el iPhone muestre tu avance. Solo se envía título, autor, página y fecha de la última lectura. Actívalo en un solo equipo, el que más usas.</p>
+ <ol class="pasos"><li>Toca "Copiar código del buscador" más arriba, pégalo en tu Worker exlibris-buscador y toca Implementar.</li><li>En dash.cloudflare.com entra a Almacenamiento y bases de datos, luego a Workers KV, y crea un espacio de nombres llamado exlibris-widget.</li><li>Vuelve a tu Worker exlibris-buscador, entra a Enlaces (Bindings), agrega un Espacio de nombres KV, en el nombre de la variable escribe EXLIBRIS, elige exlibris-widget e implementa.</li><li>Toca Activar aquí abajo.</li></ol>
+ <div class="acts"><button class="btn" id="wOn">${S.settings.wsync?'Desactivar':'Activar'}</button><button class="btn alt" id="wTest">Enviar ahora</button></div><p id="wres" style="margin:10px 0 0;font-size:14px">${S.settings.wsync?'Activado: cada cambio en tus lecturas se envía solo.':''}</p></div>
  <div class="card"><h3>Madera para estantes nuevos</h3><div class="tg">${MATS.map(k=>`<button data-a="shstyle" data-k="${k}" class="${sty===k?'on':''}">${MATN[k]}</button>`).join('')}</div><p style="margin:10px 0 0;font-size:13px;color:var(--mute)">Cada estante se personaliza aparte desde su botón ··· > Personalizar.</p></div>
  <div class="card"><h3>Respaldo</h3><p style="margin:0 0 12px;color:var(--mute);font-size:14px">Tus datos se guardan solo en este equipo. Exporta un respaldo de vez en cuando y guárdalo en iCloud Drive. Con el mismo archivo pasas tu biblioteca del iPhone al iPad.</p>
  <div class="acts" style="margin-top:0"><button class="btn" id="exp">Exportar respaldo</button><button class="btn alt" id="imp">Importar respaldo</button></div>
@@ -1680,7 +1688,7 @@ function entregar(file,titulo){
  if(navigator.standalone){toast('Este equipo no permite compartir archivos desde la app');return}
  bajar(file,file.name)}
 function bajar(blob,name){try{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},4000)}catch{toast('Este navegador no permitió guardar el archivo')}}
-function exportar(){const data=JSON.stringify({app:'mislecturas',v:3,fecha:new Date().toISOString(),books:S.books,sessions:S.sessions,notes:S.notes,shelves:S.shelves,figs:S.figs,settings:{...S.settings,gkey:undefined}});
+function exportar(){const data=JSON.stringify({app:'mislecturas',v:3,fecha:new Date().toISOString(),books:S.books,sessions:S.sessions,notes:S.notes,shelves:S.shelves,figs:S.figs,settings:{...S.settings,gkey:undefined,wkey:undefined,wsync:undefined}});
  entregar(new File([data],`ex-libris-respaldo-${today()}.json`,{type:'application/json'}),'Respaldo Ex Libris')}
 /* lista de libros: agrega libros y estantes de una vez, y después busca portadas y páginas en segundo plano */
 const apKey=a=>norm(String(a||'').split(/[,&]| y /)[0]).split(' ').pop()||'';
@@ -1858,6 +1866,8 @@ document.addEventListener('input',e=>{const id=e.target.id,top=stack[stack.lengt
  else if(id==='spsz'&&top&&top.setSp){const v=+e.target.value;top.setSp({size:v||undefined});$('#spszv').textContent=v?v+' pt':'Automático';top.preview()}
  else if(id==='spcc'&&top&&top.setSp){top.setSp({c:e.target.value});top.preview()}});
 document.addEventListener('click',async e=>{const t=e.target.id;
+ if(t==='wOn'){S.settings.wsync=!S.settings.wsync;await put('meta',S.settings);$('#wOn').textContent=S.settings.wsync?'Desactivar':'Activar';const o=$('#wres');o.style.color='var(--mute)';o.textContent=S.settings.wsync?'Activado: cada cambio en tus lecturas se envía solo.':'Desactivado. El widget se queda con lo último que recibió.';if(S.settings.wsync)wSync()}
+ if(t==='wTest'){const o=$('#wres');o.style.color='var(--mute)';if(!(S.settings.proxy||'').trim()){o.style.color='#c8402a';o.textContent='Primero guarda la dirección de tu buscador más arriba.';return}o.textContent='Enviando…';try{const r=await wSend();const ok=r.status===200;o.style.color=ok?'#2f8f5b':'#c8402a';o.textContent=ok?`Listo. El widget recibió ${r.j.libros} ${r.j.libros===1?'libro':'libros'} en curso. Su dirección es ${S.settings.proxy}/lectura`:r.status===501?'El buscador no tiene conectado el espacio KV. Revisa el paso 3: la variable debe llamarse EXLIBRIS.':r.status===403?'El buscador ya está enlazado con otro equipo. Si cambiaste de equipo, borra la entrada clave en tu espacio exlibris-widget de Cloudflare y vuelve a enviar.':r.status===404?'Tu buscador tiene el código antiguo. Repite el paso 1.':'El buscador respondió con el error '+r.status+'.'}catch{o.style.color='#c8402a';o.textContent='No pude llegar a tu buscador. Revisa la conexión y la dirección guardada.'}}
  if(t==='saveGoals'){S.settings.yearGoal=Math.max(0,+$('#yg').value||0);S.settings.dailyMin=Math.max(1,+$('#dm').value||20);await put('meta',S.settings);toast('Metas guardadas')}
  if(t==='copyWk'){try{const tx=await (await fetch('buscador/worker.js',{cache:'no-cache'})).text();await navigator.clipboard.writeText(tx);toast('Código copiado. Ahora pégalo en Cloudflare.')}catch{toast('No pude copiar. Abre buscador/worker.js desde el enlace de la app y cópialo a mano.')}}
  if(t==='savePx'||t==='testPx'){let v=$('#px').value.trim().replace(/\/+$/,'');if(v&&!/^https:\/\//.test(v))v='https://'+v;S.settings.proxy=v;await put('meta',S.settings);$('#px').value=v;if(t==='savePx'){toast(v?'Buscador guardado':'Buscador quitado');return}
@@ -1888,6 +1898,7 @@ $('#pill').onclick=()=>{const t=getT();if(t)timer(t.bookId)};
  render();
  for(const b of S.books)if(b.cover&&!b.coverColor){colorOf(b.cover).then(c=>{if(c){b.coverColor=c;put('books',b)}})}
  if((S.pend||[]).length)setTimeout(completar,5000);
+ wSync();
  try{navigator.storage?.persist?.()}catch{}
  try{if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost')){
   const had=!!navigator.serviceWorker.controller;

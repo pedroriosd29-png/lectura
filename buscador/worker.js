@@ -3,7 +3,9 @@
 // ISBN, editorial y portada, leída de Agapea y Todos tus libros.
 // /diag?q=texto revisa qué responde cada librería.
 // /img?u=URL devuelve una portada de esas librerías con permiso para que la app la guarde.
-const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'GET,OPTIONS' };
+// /lectura guarda (POST desde la app) y entrega (GET para el widget de Claude) los libros en curso.
+// Necesita un espacio Workers KV enlazado con el nombre de variable EXLIBRIS. El primer equipo que envía queda enlazado por su clave.
+const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'GET,POST,OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type,X-Clave' };
 const UA = { 'User-Agent': 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1', 'Accept-Language': 'es-ES,es;q=0.9' };
 const IMG_OK = /^https:\/\/(cdn\.agapea\.com|static\.cegal\.es|www\.todostuslibros\.com)\//;
 
@@ -76,7 +78,33 @@ async function get(url) {
   if (!r.ok) throw new Error('HTTP ' + r.status);
   return t;
 }
-const json = (d, cache) => new Response(JSON.stringify(d), { headers: { ...CORS, 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': cache ? 'public, max-age=300' : 'no-store' } });
+const json = (d, cache, status = 200) => new Response(JSON.stringify(d), { status, headers: { ...CORS, 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': cache ? 'public, max-age=300' : 'no-store' } });
+const limpia = (s, n) => String(s ?? '').replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, n);
+async function sha(s) { const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)); return [...new Uint8Array(d)].map(x => x.toString(16).padStart(2, '0')).join(''); }
+async function lectura(req, kv) {
+  if (req.method === 'GET') {
+    if (!kv) return json({ at: '', libros: [], falta: 'kv' }, false);
+    const t = await kv.get('lectura');
+    return json(t ? JSON.parse(t) : { at: '', libros: [] }, false);
+  }
+  if (req.method !== 'POST') return json({ error: 'Método no permitido' }, false, 405);
+  if (!kv) return json({ error: 'Falta enlazar el espacio KV con el nombre EXLIBRIS' }, false, 501);
+  const clave = req.headers.get('X-Clave') || '';
+  if (clave.length < 20) return json({ error: 'Falta la clave' }, false, 401);
+  const h = await sha(clave), guardada = await kv.get('clave');
+  if (guardada && guardada !== h) return json({ error: 'Otro equipo ya está enlazado' }, false, 403);
+  const body = await req.text();
+  if (body.length > 20000) return json({ error: 'Demasiado grande' }, false, 413);
+  let j; try { j = JSON.parse(body); } catch { return json({ error: 'JSON inválido' }, false, 400); }
+  const libros = (Array.isArray(j.libros) ? j.libros : []).slice(0, 12).map(b => {
+    const tot = Math.max(0, Math.round(+b.tot || 0));
+    return { id: limpia(b.id, 40), t: limpia(b.t, 120), a: limpia(b.a, 80), pg: Math.min(tot || 1e6, Math.max(0, Math.round(+b.pg || 0))), tot, pct: Math.min(100, Math.max(0, Math.round(+b.pct || 0))), u: /^\d{4}-\d{2}-\d{2}$/.test(b.u) ? b.u : '' };
+  }).filter(b => b.t);
+  const out = { at: new Date().toISOString(), libros };
+  if (!guardada) await kv.put('clave', h);
+  await kv.put('lectura', JSON.stringify(out));
+  return json({ ok: true, libros: libros.length }, false);
+}
 const AG = e => 'https://www.agapea.com/buscar/buscador.php?texto=' + e;
 const TTL = e => 'https://www.todostuslibros.com/busquedas?keyword=' + e;
 
@@ -93,6 +121,7 @@ export default {
   async fetch(req, env, ctx) {
     const u = new URL(req.url);
     if (req.method === 'OPTIONS') return new Response(null, { headers: CORS });
+    if (u.pathname === '/lectura') return lectura(req, env && env.EXLIBRIS);
     if (u.pathname === '/img') {
       const t = u.searchParams.get('u') || '';
       if (!IMG_OK.test(t)) return new Response('Imagen no permitida', { status: 400, headers: CORS });
